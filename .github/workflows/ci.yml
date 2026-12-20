@@ -1,0 +1,56 @@
+name: Fundação
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feat/foundation-simulator]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: |
+            services/api/pom.xml
+            services/api/.mvn/wrapper/maven-wrapper.properties
+      - run: corepack enable
+      - run: echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+        id: pnpm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: JUnit, Spring e empacotamento
+        run: pnpm build:api
+      - name: Prontidão do PostgreSQL isolado
+        run: POSTGRES_PASSWORD="$(openssl rand -hex 24)" docker compose up -d --wait --wait-timeout 90
+      - run: pnpm --filter web exec playwright install --with-deps chromium
+      - name: Contrato OpenAPI e simulador no Chromium
+        run: pnpm e2e
