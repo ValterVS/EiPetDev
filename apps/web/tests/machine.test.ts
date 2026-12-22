@@ -8,7 +8,13 @@ const reply: Reply = {
   title: "Olá",
   emotion: "happy",
   reaction: "bounce",
-  nextState: "idle",
+  summary: "Resumo",
+  assessment: "Avaliação",
+  strengths: ["Teste"],
+  risks: ["Risco"],
+  hypotheses: ["Hipótese"],
+  nextAction: "Tente",
+  question: null,
 };
 const listening = transition(idle, { type: "edit", text: "oi" });
 const thinking = transition(listening, { type: "submit" });
@@ -20,7 +26,9 @@ it("percorre o ciclo e mantém a última resposta em espera", () => {
     "listening",
     "thinking",
   ]);
-  const speaking = transition(thinking, { type: "received", reply });
+  const preparing = transition(thinking, { type: "received", reply });
+  expect(preparing.phase).toBe("preparing");
+  const speaking = transition(preparing, { type: "play" });
   expect(speaking.phase).toBe("speaking");
   expect(transition(speaking, { type: "finish" })).toEqual({ ...idle, reply });
 });
@@ -44,5 +52,16 @@ it("preserva a frase na falha e aceita nova tentativa", () => {
   expect(transition(failure, { type: "talk" })).toEqual(listening);
 });
 it("limita por pontos de código", () => {
-  expect(transition(idle, { type: "edit", text: "🐈".repeat(281) }).draft).toBe("🐈".repeat(280));
+  expect(transition(idle, { type: "edit", text: "🐈".repeat(1001) }).draft).toBe("🐈".repeat(1000));
+});
+
+it("não avalia transcrição sem revisão explícita", () => {
+  const pending = transition(idle, { type: "record" });
+  const recording = transition(pending, { type: "authorized" });
+  const transcribing = transition(recording, { type: "recorded", audio: new Blob() });
+  const review = transition(transcribing, { type: "transcribed", text: "oi" });
+  expect(review.phase).toBe("review");
+  expect(review.audio).toBeUndefined();
+  expect(transition(review, { type: "edit", text: "outra ideia" }).phase).toBe("review");
+  expect(transition(review, { type: "submit" }).phase).toBe("thinking");
 });

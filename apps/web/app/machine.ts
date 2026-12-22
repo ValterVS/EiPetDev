@@ -1,21 +1,28 @@
-import type { Reply } from "./api";
-
+import type { Metrics, Reply } from "./api";
 export const labels = {
   booting: "Iniciando",
   offline: "Offline",
   idle: "Em espera",
   listening: "Ouvindo",
-  thinking: "Pensando",
+  requesting: "Permissão",
+  recording: "Gravando",
+  transcribing: "Transcrevendo",
+  review: "Revisar",
+  thinking: "Avaliando",
+  preparing: "Preparando voz",
   speaking: "Falando",
   error: "Erro",
 } as const;
-
 export type Phase = keyof typeof labels;
 export type Device = {
   phase: Phase;
   draft: string;
+  voice?: boolean;
+  audio?: Blob;
   reply?: Reply;
+  metrics?: Metrics;
   error?: string;
+  notice?: string;
 };
 export const initial: Device = { phase: "booting", draft: "" };
 export type Event =
@@ -25,52 +32,76 @@ export type Event =
         | "ready"
         | "talk"
         | "submit"
-        | "finish"
+        | "play"
         | "offline"
         | "online"
         | "simulate"
-        | "failed";
+        | "record"
+        | "authorized"
+        | "cancel";
     }
-  | { type: "edit"; text: string }
-  | { type: "received"; reply: Reply };
+  | { type: "edit" | "transcribed"; text: string }
+  | { type: "recorded"; audio: Blob }
+  | { type: "received"; reply: Reply; metrics?: Metrics }
+  | { type: "failed" | "finish"; message?: string };
 
 export function transition(state: Device, event: Event): Device {
-  const { phase, draft } = state;
+  const { phase, draft, voice } = state;
+  const editable = ["idle", "listening", "review", "error"].includes(phase);
   switch (event.type) {
     case "restart":
       return { ...initial };
     case "offline":
-      return { phase: "offline", draft };
+      return { phase: "offline", draft, voice };
     case "online":
-      return phase === "offline" ? { phase: "booting", draft } : state;
+      return phase === "offline" ? { phase: "booting", draft, voice } : state;
     case "simulate":
       return phase === "offline"
         ? state
-        : { phase: "error", draft, error: "Erro simulado. Tente falar novamente." };
+        : { phase: "error", draft, voice, error: "Erro simulado. Tente novamente." };
     case "ready":
-      return phase === "booting" ? { phase: "idle", draft } : state;
+      return phase === "booting" ? { phase: "idle", draft, voice } : state;
+    case "cancel":
+      return phase === "offline" ? state : { phase: "idle", draft, voice };
     case "talk":
     case "edit":
-      if (!["idle", "listening", "error"].includes(phase)) return state;
-      return {
-        phase: "listening",
-        draft: event.type === "edit" ? Array.from(event.text).slice(0, 280).join("") : draft,
-      };
+      return editable
+        ? {
+            phase: voice ? "review" : "listening",
+            voice,
+            draft: event.type === "edit" ? Array.from(event.text).slice(0, 1000).join("") : draft,
+          }
+        : state;
+    case "record":
+      return editable ? { phase: "requesting", draft, voice } : state;
+    case "authorized":
+      return phase === "requesting" ? { ...state, phase: "recording" } : state;
+    case "recorded":
+      return phase === "recording" ? { phase: "transcribing", audio: event.audio, draft } : state;
+    case "transcribed":
+      return phase === "transcribing" ? { phase: "review", draft: event.text, voice: true } : state;
     case "submit":
-      return phase === "listening" && draft.trim() ? { phase: "thinking", draft } : state;
+      return (phase === "listening" || phase === "review") && draft.trim()
+        ? { phase: "thinking", draft, voice }
+        : state;
     case "received":
-      return phase === "thinking" ? { phase: "speaking", draft: "", reply: event.reply } : state;
-    case "failed":
       return phase === "thinking"
+        ? { phase: "preparing", draft: "", reply: event.reply, metrics: event.metrics }
+        : state;
+    case "play":
+      return phase === "preparing" ? { ...state, phase: "speaking" } : state;
+    case "finish":
+      return phase === "speaking" || phase === "preparing"
+        ? { ...state, phase: "idle", notice: event.message }
+        : state;
+    case "failed":
+      return ["thinking", "transcribing", "recording", "requesting"].includes(phase)
         ? {
             phase: "error",
             draft,
-            error: "Falha na comunicação. Verifique a API e tente novamente.",
+            voice,
+            error: event.message ?? "Falha na comunicação. Verifique a API e tente novamente.",
           }
-        : state;
-    case "finish":
-      return phase === "speaking" && state.reply
-        ? { ...state, phase: state.reply.nextState }
         : state;
   }
 }

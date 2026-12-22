@@ -2,6 +2,7 @@ import SwaggerParser from "@apidevtools/swagger-parser";
 import { expect, test } from "@playwright/test";
 import Ajv from "ajv/dist/2020";
 import spec from "../../../packages/contracts/openapi.v1.json";
+import v2 from "../../../packages/contracts/openapi.v2.json";
 
 const ajv = new Ajv();
 const schemas = spec.components.schemas;
@@ -28,5 +29,38 @@ test("readiness e respostas reais seguem o contrato v1", async ({ request }) => 
     expect(result.status()).toBe(valid ? 200 : 400);
     expect(result.headers()["x-request-id"]).toMatch(/^[a-f0-9-]{36}$/);
     expect(ajv.validate(valid ? schemas.Reply : schemas.Failure, await result.json())).toBe(true);
+  }
+});
+
+test("OpenAPI v2 e dados da API em execução", async ({ request }) => {
+  const doc = await SwaggerParser.validate("../../packages/contracts/openapi.v2.json");
+  expect(doc.info.version).toBe("2.0.0");
+  const check = new Ajv();
+  for (const [name, schema] of Object.entries(v2.components.schemas)) {
+    check.addSchema(schema, `#/components/schemas/${name}`);
+  }
+  const route = `${base}/api/v2`;
+  for (const [path, key] of Object.entries({
+    ready: "Health",
+    settings: "Settings",
+    usage: "Usage",
+    capabilities: "Capabilities",
+    history: "History",
+  })) {
+    const response = await request.get(`${route}/${path}`);
+    expect(response.status()).toBe(200);
+    expect(check.validate(`#/components/schemas/${key}`, await response.json())).toBe(true);
+  }
+  const headers = { "Idempotency-Key": crypto.randomUUID(), "X-Provider": "simulated" };
+  const data = { text: "Teste v2", source: "text" };
+  for (const status of [200, 409]) {
+    const result = await request.post(`${route}/evaluations`, { data, headers });
+    expect(result.status()).toBe(status);
+    expect(
+      check.validate(
+        status === 200 ? v2.components.schemas.Evaluation : v2.components.schemas.Failure,
+        await result.json(),
+      ),
+    ).toBe(true);
   }
 });

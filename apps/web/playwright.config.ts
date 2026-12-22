@@ -1,7 +1,11 @@
 import { defineConfig } from "@playwright/test";
 
+if (process.env.EIPET_TEST !== "true" || process.env.EIPET_PROVIDER !== "simulated") {
+  throw new Error("Rode pnpm e2e ou pnpm contract na raiz para usar o banco descartável.");
+}
+
 const baseURL = "http://127.0.0.1:3000";
-const server = { reuseExistingServer: !process.env.CI, timeout: 180000 };
+const server = { reuseExistingServer: false, timeout: 180000 };
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,

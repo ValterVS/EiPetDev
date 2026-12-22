@@ -1,34 +1,95 @@
 import Ajv from "ajv/dist/2020";
-import contract from "../../../packages/contracts/openapi.v1.json";
+import contract from "../../../packages/contracts/openapi.v2.json";
 
 export type Reply = {
   title: string;
+  summary: string;
+  assessment: string;
+  strengths: string[];
+  risks: string[];
+  hypotheses: string[];
+  nextAction: string;
+  question: string | null;
   speech: string;
-  emotion: "happy" | "curious";
-  reaction: "sparkle" | "bounce";
-  nextState: "idle";
+  emotion: "happy" | "curious" | "thoughtful";
+  reaction: "bounce" | "sparkle" | "nod";
 };
-
+export type Metrics = {
+  provider: "openai" | "simulated";
+  model: string;
+  latencyMs: number;
+  costMicroUsd: number;
+  inputTokens: number | null;
+  outputTokens: number | null;
+};
+export type Item = {
+  id: string;
+  createdAt: string;
+  mode: "idea";
+  source: "text" | "voice";
+  text: string;
+  analysis: Reply;
+  metrics: Metrics;
+};
+export type Capabilities = {
+  provider: Metrics["provider"];
+  external: boolean;
+  evaluation: string;
+  transcription: string;
+  evaluationReserve: number;
+  transcriptionReserve: number;
+  serverSpeech: false;
+};
+type Responses = {
+  Capabilities: Capabilities;
+  Settings: { historyEnabled: boolean };
+  Usage: { limitMicroUsd: number; committedMicroUsd: number; uncertainMicroUsd: number };
+  Evaluation: { value: Reply; metrics: Metrics };
+  Transcription: { value: string; metrics: Metrics };
+  History: Item[];
+  Item: Item;
+  Health: { status: "UP" };
+  None: undefined;
+};
 const ajv = new Ajv();
-const { schemas } = contract.components;
-const isReply = ajv.compile<Reply>(schemas.Reply);
-const isHealthy = ajv.compile(schemas.Health);
-const base = contract.servers[0].url;
-
-export async function health(signal: AbortSignal) {
-  const response = await fetch(`${base}/api/health`, { signal, cache: "no-store" });
-  return response.ok && isHealthy(await response.json());
-}
-
-export async function interact(text: string, signal: AbortSignal): Promise<Reply> {
-  const response = await fetch(`${base}/api/v1/interactions`, {
-    signal,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+const schemas = contract.components.schemas;
+for (const [name, schema] of Object.entries(schemas))
+  ajv.addSchema(schema, `#/components/schemas/${name}`);
+const base = `${contract.servers[0].url}/api/v2`;
+export class ApiError extends Error {}
+export async function api<K extends keyof Responses>(
+  path: string,
+  key: K,
+  opts: RequestInit = {},
+): Promise<Responses[K]> {
+  const response = await fetch(base + path, {
+    cache: "no-store",
+    ...opts,
+    signal: opts.signal ?? AbortSignal.timeout(5000),
   });
-  if (!response.ok) throw new Error("Falha na interação");
-  const body: unknown = await response.json();
-  if (!isReply(body)) throw new Error("Resposta incompatível");
-  return body;
+  if (response.status === 204 && key === "None") return undefined as Responses[K];
+  const data = await response.json();
+  if (!response.ok) {
+    throw new ApiError(ajv.validate(schemas.Failure, data) ? data.message : "Erro na API local.");
+  }
+  if (!ajv.validate(`#/components/schemas/${key}`, data)) throw new Error("Resposta incompatível.");
+  return data;
+}
+export function operation(provider: string, body: Blob | string, signal: AbortSignal) {
+  const id = crypto.randomUUID();
+  const headers = {
+    "X-Provider": provider,
+    "Idempotency-Key": id,
+    "Content-Type": typeof body === "string" ? "application/json" : body.type.split(";")[0],
+  };
+  const cancel = () => {
+    void api(`/operations/${id}`, "None", { method: "DELETE" }).catch(() => {});
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  const opts = { signal, headers, body, method: "POST" };
+  const result =
+    typeof body === "string"
+      ? api("/evaluations", "Evaluation", opts)
+      : api("/transcriptions", "Transcription", opts);
+  return result.finally(() => signal.removeEventListener("abort", cancel));
 }
