@@ -1,9 +1,9 @@
-name: Fundação
+name: EiPetDev
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/foundation-simulator]
+    branches: [feat/intelligence-voice-history]
 
 permissions:
   contents: read
@@ -47,6 +47,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: JUnit, Spring e empacotamento
         run: pnpm build:api
       - name: Prontidão do PostgreSQL isolado

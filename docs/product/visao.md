@@ -1,7 +1,9 @@
-# O que a Etapa 01 procura validar
+# Avaliador de Ideias
 
-Uma ideia rápida pode se perder enquanto a pessoa abre aplicativos para anotá-la. Para quem trabalha ou estuda à mesa e quer experimentar uma interação breve, o EiPetDev propõe um assistente físico com um mascote que sinaliza quando está disponível, escutando ou respondendo.
+Quem trabalha ou estuda à mesa pode querer testar uma proposta enquanto ainda organiza o pensamento. O primeiro modo do EiPetDev separa a conversa curta de uma análise que pode ser revista depois.
 
-A primeira pergunta de produto é se alguém consegue entender essas mudanças e se recuperar de falhas. No painel, a pessoa simula uma fala, lê uma resposta previsível e observa o mascote. Pode interromper a conexão, provocar um erro e reiniciar. O histórico da sessão ajuda a conferir a ordem dos eventos.
+Escreva ou grave até 30 segundos, corrija a transcrição e escolha Avaliar. O mascote sinaliza o andamento. O painel mostra resumo, avaliação crítica, pontos fortes, riscos, hipóteses, próximo passo e uma pergunta quando útil. A fala deve caber numa conversa breve. Alegações de preço, mercado e retorno financeiro não devem ser inventadas.
 
-Esta entrega não mede qualidade de IA, latência de áudio ou viabilidade elétrica. Avaliador de ideias, tamagotchi, pergunta rápida, produtividade e conta web são possibilidades futuras. Não há provedor de IA, memória permanente, autenticação, pagamentos ou integração remota.
+A simulação exercita o fluxo com regras determinísticas e frase de exemplo. A capacidade de reconhecer uma voz real e a qualidade de uma avaliação por IA exigem piloto próprio. Histórico local vem ligado, pode ser desligado e pode ser excluído. Não há perfis remotos.
+
+Permanecem pendentes a revisão da placa, firmware, TTS físico, mascote definitivo, autenticação, Supabase remoto, outros provedores, fallback local, modos de companhia, pergunta rápida, produtividade, conta web e deploy.

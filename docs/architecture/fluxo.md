@@ -1,15 +1,44 @@
-# Arquitetura da simulação
+# Arquitetura e protocolo
 
-O navegador roda o painel Next.js e uma representação do dispositivo. O componente de tela recebe o estado e desenha o cenário SVG. O painel mantém os controles, a última resposta e até oito eventos em memória. Não há armazenamento de frases no servidor.
+O navegador conversa por REST com o Spring Boot. O servidor é o único responsável por seleção de provedor, chave, validação do áudio, orçamento e persistência. O cliente valida respostas com Ajv usando o [OpenAPI v2](../../packages/contracts/openapi.v2.json). O Maven inclui o mesmo arquivo no JAR para fornecer o esquema Analysis à Responses API. O backend valida campos, enumerações e tamanhos na criação do objeto. Playwright compara respostas em execução com os dois contratos.
 
-1. A inicialização passa de `booting` a `idle`. Uma sondagem independente consulta `GET /api/health` a cada 10 s. A prontidão da API é independente da simulação de rede e do banco.
-2. Falar ou digitar leva a `listening`. O simulador envia o texto aparado por `POST /api/v1/interactions` e entra em `thinking`. O limite é de 280 pontos de código. Envios repetidos ficam bloqueados.
-3. O Spring valida o JSON e seleciona uma das duas respostas locais. O cabeçalho `X-Request-Id` muda por requisição. O corpo é estável. O log do POST contém o ID e o status.
-4. O cliente valida a resposta pelo [OpenAPI v1](../../packages/contracts/openapi.v1.json). Após pelo menos 650 ms de processamento visível, o estado `speaking` mostra a fala escrita e usa emoção e reação para mudar o SVG. Depois de 1,7 s o estado seguinte é `idle`. A última resposta continua visível.
-5. Timeout de 5 s, falha HTTP ou formato incompatível levam a `error`. É possível corrigir a frase ou reenviar. O modo `offline` bloqueia envios e sondagens. Sair dele reinicializa o dispositivo. O reinício manual limpa a frase. Interrupções cancelam os efeitos ativos para que respostas tardias não mudem a tela.
+## Ciclo
 
-O redutor puro em `apps/web/app/machine.ts` decide as transições. O hook `use-simulator.ts` coordena rede, relógio e cancelamento. O CORS no perfil local se limita ao painel na porta 3000. Web e API usam loopback. Não há autenticação nem exposição planejada à rede.
+1. O painel sai de booting para idle e consulta prontidão e capacidades. A sondagem se repete em repouso a cada 10 s. O modo offline interrompe a rede de simulação.
+2. Edição manual usa listening. A opção de voz percorre requesting, recording, transcribing e review. Só a confirmação explícita produz uma avaliação. Os dois caminhos aceitam até 1.000 pontos de código.
+3. Em thinking o cliente bloqueia duplicação. A API confere X-Provider e uma Idempotency-Key UUID, reserva o custo, chama o adaptador fora da transação e finaliza resultado e histórico em transação curta. A chave só pode ser usada uma vez. Repetição retorna 409.
+4. Em preparing o painel tenta sintetizar a fala. O evento de início ativa speaking. Fim, interrupção ou falha devolvem idle preservando o texto. Um limite defensivo de 45 s evita travamento caso um navegador perca eventos.
+5. Cancelar, reiniciar ou entrar em offline encerra captura e reprodução, aborta fetch e solicita cancelamento da operação pendente. O cliente ignora conclusões tardias. Não é possível desfazer um processamento já concluído ou garantir cancelamento no provedor. A comunicação tem timeout e permite recuperação manual.
 
-O PostgreSQL fica isolado no Compose. As propriedades de conexão do perfil local reservam a configuração de uma futura camada JDBC. A prontidão do banco é verificada no próprio container. Não há dependência JDBC, tabelas ou migrações.
+## Rotas
 
-O futuro firmware será outro consumidor do contrato. Poderá traduzir uma reação em recursos LVGL próprios. A lógica de apresentação web, os prazos visuais e o layout SVG não fazem parte do protocolo. Transporte seguro, reconexão e limites de memória na placa ainda exigem validação.
+O endereço é http://127.0.0.1:8090. O perfil local libera CORS apenas para localhost e 127.0.0.1 na porta 3000. Não exponha o serviço sem autenticação. O identificador X-Request-Id permite correlação sem conteúdo. GET /api/health e POST /api/v1/interactions preservam o [contrato anterior](../../packages/contracts/openapi.v1.json) com resposta simulada e limite de 280 caracteres. O v1 também requer a inicialização da aplicação com PostgreSQL.
+
+As demais rotas têm prefixo `/api/v2`.
+
+| Método e recurso               | Comportamento                                                                             |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| GET /ready                     | Confere a leitura do perfil no PostgreSQL                                                 |
+| GET /capabilities              | Adaptador e modelos configurados, processamento externo e reservas. Sem sondagem de conta |
+| GET /usage                     | Teto, total comprometido e parcela incerta em microdólares                                |
+| POST /evaluations              | JSON com text e source (text ou voice). Retorna value com Analysis e metrics              |
+| POST /transcriptions           | Corpo binário audio/webm ou audio/mp4. Retorna texto editável em value e metrics          |
+| DELETE /operations/{id}        | Solicita interrupção por UUID, 204                                                        |
+| GET ou PUT /settings           | Objeto com historyEnabled booleano                                                        |
+| GET /history?page=0&size=5     | Mais recentes primeiro, páginas iniciadas em zero, tamanho de 1 a 50                      |
+| GET ou DELETE /history/{id}    | Consulta um registro ou o remove                                                          |
+| DELETE /history?confirm=DELETE | Apaga as interações. Exige confirmação explícita                                          |
+
+Os dois POST v2 exigem os cabeçalhos Idempotency-Key e X-Provider. Fonte de exemplo para avaliação:
+
+```json
+{ "text": "Um lembrete para regar plantas", "source": "text" }
+```
+
+Erros da aplicação contêm code e message. HTTP 400 indica entrada inválida, 402 falta de orçamento, 404 registro ausente, 409 duplicação, interrupção ou provedor alterado, 413 excesso de bytes, 415 mídia incompatível, 422 áudio inválido, 429 limite, 502 resposta incompatível, 503 indisponibilidade e 504 timeout. Não repetir automaticamente um envio pago.
+
+## Extensão
+
+Evaluator e Transcriber definem capacidades separadas. Provider as reúne para o piloto. Synthesizer é uma extensão futura e hoje retorna erro UNSUPPORTED se solicitada no backend. No painel, SpeechOutput encapsula a síntese nativa. Pilot valida configuração e Providers escolhe o adaptador na inicialização. Não há troca automática.
+
+Ao integrar Gemini, Grok, DeepSeek ou um modelo local, implemente capacidades reais, declare limites e preços verificados, teste as respostas com fixtures e registre a seleção em Providers. Se houver roteamento por capacidade, mantenha consentimento, modelo e reserva vinculados à operação. Não reenvie dados a um segundo provedor sem consentimento.
