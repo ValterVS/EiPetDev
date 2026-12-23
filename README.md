@@ -6,6 +6,24 @@
 
 O padrão é **simulado**, sem credenciais nem acesso a serviços de IA. A análise segue regras locais e a transcrição simulada retorna sempre uma frase de exemplo editável. O aplicativo local de usuário único salva texto e análises por padrão em PostgreSQL. Não há login, deploy ou firmware executável.
 
+## Custos e atualização do piloto no Windows
+
+O painel mostra **Consumo local** em Ideias salvas, com alertas de 50%, 80% e 100%. O teto acumulado autorizado é US$ 1,00 incluindo operações anteriores. O modo real requer configuração explícita em um terminal privado da API. Veja o [bloco PowerShell de homologação](docs/piloto.md#roteiro-somente-após-autorização).
+
+Com os servidores desligados, clone limpo na branch do PR e o ambiente Java 21 e pnpm 10.32.1 selecionado conforme abaixo, atualize na raiz. Se houver alterações locais siga primeiro o [roteiro de preservação](docs/atualizacao.md).
+
+```powershell
+git status -sb
+git switch feat/intelligence-voice-history
+git pull --ff-only origin feat/intelligence-voice-history
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd db:up
+$env:EIPET_PROVIDER = 'simulated'
+pnpm.cmd api
+```
+
+Em outro terminal sem credenciais, use `pnpm.cmd --filter web dev --port 3001` com as origens configuradas abaixo. Para a homologação real, pare a API simulada e execute o bloco do piloto mantendo o mesmo banco. Jamais informe a chave no frontend.
+
 ## Pré-requisitos
 
 - Git, Docker Desktop com Compose v2 e containers Linux, navegador moderno e FFmpeg no PATH (com decodificação de Opus e AAC, e libopus para testes).

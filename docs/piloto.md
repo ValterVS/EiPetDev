@@ -17,15 +17,21 @@ Na revisão de 23/12/2026 não foi possível repetir a verificação comercial. 
 
 A API recusa inicialização real se faltar a seleção openai, habilitação true, chave, limite ou tarifas. Os identificadores de modelo são configuráveis mas restritos ao par aprovado. Novos modelos exigem revisar capacidades e estimador. Não há retries do SDK, ferramentas ou fallback. O timeout do cliente é 25 s e o limite de espera da operação é 30 s, separado da decodificação de áudio.
 
-A contabilidade usa microdólares inteiros (US$ 1 = 1.000.000). O teto aceito vai de 1 a 100.000 microdólares. Texto reserva 10.000 tokens de entrada como margem conservadora para até 1.000 caracteres, instruções, esquema e envelope e 2.400 tokens de saída máxima. Com a referência acima, cada avaliação exige US$ 0,022 disponíveis. O saldo é ajustado pelos tokens finais de entrada e saída, ignorando descontos. Na ausência de valores positivos confiáveis, mantém-se o valor integral da reserva. Cada áudio de até 30 s compromete uma estimativa de um minuto inteiro, sem desconto. Esta estimativa só pode ser usada se houver um limite superior verificável para esse formato e modelo.
+A contabilidade usa microdólares inteiros (US$ 1 = 1.000.000). O teto acumulado aceito vai de 1 a 1.000.000 microdólares (US$ 1,00 incluindo lançamentos anteriores). No perfil completo recomendado, o texto reserva 10.000 tokens de entrada como margem conservadora para até 1.000 caracteres, instruções, esquema e envelope e 2.400 tokens de saída máxima. Com a referência acima, a avaliação completa exige US$ 0,022 disponíveis. O saldo é ajustado pelos tokens finais de entrada e saída, ignorando descontos. Na ausência de valores positivos confiáveis, mantém-se o valor integral da reserva. Cada áudio de até 30 s compromete uma estimativa de um minuto inteiro, sem desconto. Esta estimativa só pode ser usada se houver um limite superior verificável para esse formato e modelo.
 
 As reservas são persistentes e serializadas pelo PostgreSQL. Interrupção, falha, timeout ou queda do processo preservam o valor comprometido. A parcela em aberto inclui reservas e operações incertas. Não existe renovação automática nem crédito decorrente da exclusão de histórico. HTTP 402 bloqueia uma operação sem saldo. Compare divergências com a fatura e interrompa o piloto. O limite do aplicativo não controla chamadas de outros clientes, outras bases, impostos ou mudanças de preços. Não é garantia de teto na fatura.
 
-Na v3 a [ADR 003](architecture/adr-003-conversas.md) descreve o corte de contexto antes da reserva. O estimador usa os mesmos 10.000 tokens de entrada e 2.400 de saída. Não envie novamente uma operação interrompida sem investigar a anterior.
+Na v3 a [ADR 003](architecture/adr-003-conversas.md) descreve o corte de contexto antes da reserva. A reserva textual é entrada configurada × tarifa de entrada + saída do perfil × tarifa de saída, em microdólares. A API exige todos os limites no modo real. Entrada de 1 a 10.000, saída de 1.200 a 2.400 e saída simples de 1.200 até a saída completa. Esses intervalos são guardas locais. Configurações pequenas podem impedir o envio ou produzir saída incompleta. O limite de saída enviado ao SDK inclui raciocínio. O estimador mantém o orçamento integral de entrada por falta de contagem exata garantida. A verificação prévia por bytes UTF-8 do JSON e margem de 512 é conservadora e não garante o total faturado.
+
+Apenas continuações curtas reconhecidas localmente, como “Qual o próximo passo?” ou “Pode resumir?”, usam o perfil econômico. Com 1.800 tokens de saída a reserva cai de 22.000 para 19.000 (13,6%). Novas ideias, alternativas e casos ambíguos mantêm 2.400. Para desativar a distinção, iguale os dois limites de saída. A fala continua com até 900 caracteres. São omitidas cópias exatas da descrição já presente no contexto. Nenhuma inferência classifica o pedido. O schema geral oficial admite low e medium. Use default para omitir o esforço. Somente após confirmar compatibilidade com o modelo use low, medium ou adaptive (low nas simples, medium nas demais).
+
+Os tetos por operação são independentes, de 1 até 22.000 para texto e 1 até 4.500 para áudio. O áudio mantém a reserva de um minuto, mesmo em trechos curtos, porque os arredondamentos comerciais ainda precisam ser confirmados. A redução do histórico recente serve ao limite de entrada. O teto financeiro bloqueia antes da chamada quando a reserva necessária permanece excessiva. OPERATION_CAP identifica esse caso, BUDGET_RESERVED indica saldo preso em operações abertas ou incertas, BUDGET indica insuficiência acumulada e CONTEXT_LIMIT indica entrada excessiva. Configuração inválida impede iniciar o backend. Confira o nome da variável no terminal privado e nunca compartilhe valores secretos.
+
+Para mudar limites, pare a API, confira os lançamentos e as tarifas, altere explicitamente as variáveis no terminal de backend e reinicie no mesmo banco. Confira o saldo antes de enviar. Aumento além do autorizado exige nova aprovação e revisão das guardas no código. Não há renovação de saldo, liberação automática ou compra de créditos. Não envie novamente uma operação interrompida sem investigar a anterior.
 
 ## Contabilidade e conciliação
 
-O retrato anterior informado pelo proprietário mostrava teto 100.000, comprometido 66.000 e em aberto 66.000 microdólares, antes das avaliações bem-sucedidas. Não é o saldo de hoje. Não carregue esse exemplo no banco. Com o mesmo volume consulte a API local.
+O último retrato informado pelo proprietário contém duas avaliações (265 × 1 + 576 × 5 = 3.145 e 243 × 1 + 443 × 5 = 2.458) e quatro transcrições estimadas em 4.500 cada. Total concluído 23.603, incerto 66.000, reservado em andamento zero e comprometido 89.603. O saldo local passaria de 10.397 para 910.397 se esses registros permanecerem iguais. Não insira esses dados no banco. Com o mesmo volume consulte a API local.
 
 ```powershell
 $livro = Invoke-RestMethod 'http://127.0.0.1:8090/api/v3/accounting?page=0'
@@ -66,7 +72,7 @@ Um 200 confirma visibilidade dos metadados. Ainda é preciso verificar suporte a
 
 1. Teste a simulação seguindo o README. Use um projeto OpenAI dedicado, confira preços, unidade de cobrança, limites, políticas e acesso. Configure os controles de gasto disponíveis na conta. Não presuma que alertas de orçamento bloqueiem cobranças.
 2. Se não puder verificar as tarifas de ambos os modelos ou se não houver limite superior conservador para um minuto de áudio, pare. Se a cobrança for por tokens de áudio sem limite de custo por minuto demonstrável, revise primeiro o estimador.
-3. Pare a API simulada. Mantenha o **mesmo** banco e o painel em outro terminal sem credenciais. No PowerShell exclusivo do backend com as versões do README, use valores inteiros verificados, arredondando para cima. Não informe a chave em texto claro no comando.
+3. Pare a API simulada. Mantenha o **mesmo** banco e o painel em outro terminal sem credenciais. No PowerShell exclusivo do backend com as versões do README, use valores inteiros verificados, arredondando para cima. O bloco usa as tarifas informadas. Confirme-as antes de executar. Não informe a chave em texto claro no comando.
 
 ```powershell
 $env:EIPET_PROVIDER = 'openai'
@@ -74,10 +80,15 @@ $env:EIPET_ALLOW_PAID = 'true'
 $env:EIPET_TEXT_MODEL = 'gpt-6.1-terra'
 $env:EIPET_AUDIO_MODEL = 'gpt-transcribe'
 $env:EIPET_REASONING = 'default'
-$env:EIPET_LIMIT_MICRO_USD = '100000'
-$env:EIPET_INPUT_USD_M = Read-Host 'USD por milhão de entrada, mínimo 1'
-$env:EIPET_OUTPUT_USD_M = Read-Host 'USD por milhão de saída, mínimo 5'
-$env:EIPET_MINUTE_MICRO_USD = Read-Host 'Limite por minuto em microdólares, mínimo 4500'
+$env:EIPET_LIMIT_MICRO_USD = '1000000'
+$env:EIPET_EVALUATION_CAP = '22000'
+$env:EIPET_TRANSCRIPTION_CAP = '4500'
+$env:EIPET_INPUT_TOKENS = '10000'
+$env:EIPET_OUTPUT_TOKENS = '2400'
+$env:EIPET_SIMPLE_OUTPUT_TOKENS = '1800'
+$env:EIPET_INPUT_USD_M = '1'
+$env:EIPET_OUTPUT_USD_M = '5'
+$env:EIPET_MINUTE_MICRO_USD = '4500'
 $secret = Read-Host 'Chave privada do projeto' -AsSecureString
 try {
   $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
@@ -92,4 +103,4 @@ try {
 
 4. Recarregue o painel. Confira OpenAI, os dois modelos e o comprometimento em `GET /api/v2/usage`. Se o portal confirmar suporte e for desejado, configure EIPET_REASONING como medium antes de iniciar. Um único envio escrito curto e sem dados pessoais é o primeiro teste. Confira esquema, fala, latência, tokens e saldo. Pare em qualquer falha ou divergência.
 5. Só com autorização para áudio e saldo para ambas as etapas, grave uma frase sintética curta. Parar já aciona a transcrição paga. Avaliar o texto revisto será outra operação paga. Não repita tentativas automaticamente. Registre apenas métricas e o custo observado no painel de cobrança.
-6. Encerre o backend com Ctrl+C, feche o terminal privado, revogue a chave de teste e retorne ao modo simulado. Se houver incerteza sobre cobranças, não reinicie o piloto até reconciliação manual.
+6. Encerre o backend com Ctrl+C, feche o terminal privado, revogue a chave de teste e retorne ao modo simulado. Mantenha as reservas incertas comprometidas até a conciliação manual.
