@@ -23,7 +23,7 @@ import {
   WifiOff,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Detail, money, Saved } from "./history";
+import { Conversation, money, Saved } from "./history";
 import { type Device, labels } from "./machine";
 import { Scene } from "./scene";
 import { useSimulator } from "./use-simulator";
@@ -93,6 +93,10 @@ export default function Panel() {
     muted,
     setMuted,
     refresh,
+    thread,
+    saving,
+    setSaving,
+    open,
   } = useSimulator();
   const { phase, draft, reply, error } = device;
   const input = useRef<HTMLTextAreaElement>(null);
@@ -103,6 +107,7 @@ export default function Panel() {
   const [cleared, setCleared] = useState(0);
   const offline = phase === "offline";
   const listening = phase === "listening" || phase === "review";
+  const archived = thread?.idea.stage === "archived";
   const locked = !["listening", "review", "idle", "error"].includes(phase);
   const playing = phase === "preparing" || phase === "speaking";
   const active = locked && !offline && phase !== "booting";
@@ -167,10 +172,15 @@ export default function Panel() {
                 : "Conectando ao provedor…"}
             </span>
           </div>
-          <button type="button" className="restart" onClick={() => send({ type: "restart" })}>
-            <RotateCcw />
-            Reiniciar
-          </button>
+          <div>
+            <a className="jump" href="#biblioteca">
+              Ideias salvas
+            </a>
+            <button type="button" className="restart" onClick={() => send({ type: "restart" })}>
+              <RotateCcw />
+              Reiniciar
+            </button>
+          </div>
         </div>
         <div className="workspace" data-expanded={expanded}>
           <section className="stage" data-actual={actual} aria-label="Dispositivo simulado">
@@ -202,6 +212,16 @@ export default function Panel() {
               </button>
             </div>
             <Screen device={device} />
+            <div className="ideaTools">
+              <button type="button" disabled={locked} onClick={() => open()}>
+                ＋ Nova ideia
+              </button>
+              {thread && !archived && (
+                <button type="button" disabled={locked} onClick={() => input.current?.focus()}>
+                  Continuar
+                </button>
+              )}
+            </div>
             <span className="resolution">
               {viewport.width} × {viewport.height} px · provisório
             </span>
@@ -210,12 +230,21 @@ export default function Panel() {
             <section className="card interaction">
               <h2>
                 <AudioLines />
-                Sua ideia
+                {thread?.idea.title ?? "Sua ideia"}
               </h2>
+              {thread && (
+                <p className="contextLine">
+                  {archived
+                    ? "Arquivada · Reative na biblioteca"
+                    : thread.idea.id === null || saving === false
+                      ? "Conversa temporária · Só nesta aba"
+                      : `Em conversa · ${thread.items.length} ${thread.items.length === 1 ? "interação" : "interações"}`}
+                </p>
+              )}
               {caps?.external && (
                 <p className="notice">
-                  A OpenAI processará o áudio ao parar e o texto ao avaliar. Reservas de{" "}
-                  {money(caps.transcriptionReserve)} e {money(caps.evaluationReserve)},
+                  A OpenAI processará o áudio ao parar e o texto e o contexto ao avaliar. Reservas
+                  de {money(caps.transcriptionReserve)} e {money(caps.evaluationReserve)},
                   respectivamente.
                 </p>
               )}
@@ -227,10 +256,16 @@ export default function Panel() {
                   ref={input}
                   id="phrase"
                   rows={3}
-                  disabled={locked}
+                  disabled={locked || archived}
                   value={draft}
                   onChange={(e) => send({ type: "edit", text: e.target.value })}
-                  placeholder={listening ? "Conte sua ideia…" : "Que problema você quer resolver?"}
+                  placeholder={
+                    thread
+                      ? "Responda ou explore outra possibilidade…"
+                      : listening
+                        ? "Conte sua ideia…"
+                        : "Que problema você quer resolver?"
+                  }
                   onKeyDown={(event) => {
                     if (
                       event.key === "Enter" &&
@@ -258,7 +293,7 @@ export default function Panel() {
                     className="primary"
                     type="button"
                     onClick={talk}
-                    disabled={locked || !caps || (listening && !draft.trim())}
+                    disabled={locked || archived || !caps || (listening && !draft.trim())}
                   >
                     <SendHorizontal />
                     {listening ? "Avaliar" : locked ? labels[phase] : "Escrever"}
@@ -268,7 +303,7 @@ export default function Panel() {
                   <button
                     type="button"
                     className={recording ? "restart recording" : "restart"}
-                    disabled={!caps || offline || phase === "booting"}
+                    disabled={!caps || archived || offline || phase === "booting"}
                     onClick={record}
                   >
                     {recording ? <Square /> : <Mic />}
@@ -281,6 +316,13 @@ export default function Panel() {
                   Microfone ativo · até 30 s
                 </p>
               )}
+              {thread && (
+                <p>
+                  <a href="#conversa" className="jump">
+                    Ver conversa e análise ↓
+                  </a>
+                </p>
+              )}
               {device.notice && <p>{device.notice}</p>}
               {phase === "review" && caps?.provider === "simulated" && (
                 <p>Transcrição de exemplo. Edite o texto para usar sua ideia.</p>
@@ -291,8 +333,8 @@ export default function Panel() {
                 ) : offline ? (
                   <p>Desative o modo offline para falar.</p>
                 ) : reply ? (
-                  <p className="answer">
-                    <strong>{reply.title}</strong> <span>{reply.speech}</span>
+                  <p className="answer" key={thread?.items.at(-1)?.id}>
+                    <strong>EiPet</strong> <span>{reply.speech}</span>
                   </p>
                 ) : null}
               </div>
@@ -349,12 +391,16 @@ export default function Panel() {
             </section>
           </aside>
         </div>
-        {reply && device.metrics && (
-          <section className="card history">
-            <Detail analysis={reply} metrics={device.metrics} />
-          </section>
-        )}
-        <Saved refresh={refresh} offline={offline} />
+        {thread && <Conversation thread={thread} />}
+        <Saved
+          refresh={refresh}
+          offline={offline}
+          active={thread}
+          select={open}
+          enabled={saving}
+          enable={setSaving}
+          locked={locked}
+        />
         <section className="card history">
           <div className="row">
             <h2>

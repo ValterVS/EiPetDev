@@ -30,11 +30,47 @@ const reply = {
     costMicroUsd: 0,
   },
 };
+const id = "39179c87-f479-458e-bb29-901139dc3400";
+const createdAt = "2026-12-23T12:00:00Z";
+const idea = {
+  id,
+  version: 1,
+  turns: 1,
+  stage: "new",
+  title: "Oi",
+  original: "Olá",
+  createdAt,
+  updatedAt: createdAt,
+  memory: {
+    goal: "Olá",
+    audience: "",
+    problem: "",
+    solution: "",
+    differences: "",
+    risks: "",
+    hypotheses: "",
+    decisions: "",
+    pending: "",
+    next: "Tente",
+  },
+};
+const turn = {
+  idea,
+  item: {
+    id,
+    createdAt,
+    source: "text",
+    mode: "idea",
+    text: "Olá",
+    analysis: reply.value,
+    metrics: reply.metrics,
+  },
+};
 const speak = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   speak.mockReset();
-  evaluate.mockReset().mockResolvedValue(Response.json(reply));
+  evaluate.mockReset().mockImplementation(() => Promise.resolve(Response.json(turn)));
   vi.stubGlobal("SpeechSynthesisUtterance", class {});
   vi.stubGlobal("speechSynthesis", {
     getVoices: () => [{ lang: "pt-BR", localService: true }],
@@ -45,7 +81,7 @@ beforeEach(() => {
     "fetch",
     fetchMock.mockReset().mockImplementation(async (url: string, init: RequestInit) => {
       const path = new URL(url).pathname.split("/").at(-1);
-      if (path === "evaluations") return evaluate(init);
+      if (path === "turns") return evaluate(init);
       if (path === "capabilities")
         return Response.json({
           provider: "simulated",
@@ -57,7 +93,7 @@ beforeEach(() => {
           transcriptionReserve: 0,
         });
       if (path === "settings") return Response.json({ historyEnabled: true });
-      if (path === "history") return Response.json([]);
+      if (path === "ideas") return Response.json([]);
       if (path === "usage")
         return Response.json({ limitMicroUsd: 0, uncertainMicroUsd: 0, committedMicroUsd: 0 });
       return Response.json({ status: "UP" });
@@ -90,10 +126,19 @@ it("sincroniza com eventos reais da interface de síntese", async () => {
   act(() => utterance.onstart());
   await advance(2300);
   expect(phase()).toBe("Falando");
-  expect(screen.getByText("Tudo bem?")).toBeTruthy();
+  expect(screen.getAllByText("Tudo bem?")).toHaveLength(2);
   act(() => utterance.onend());
   expect(phase()).toBe("Em espera");
-  expect(evaluate.mock.calls[0][0].body).toBe(JSON.stringify({ text: "Olá", source: "text" }));
+  expect(evaluate.mock.calls[0][0].body).toBe(
+    JSON.stringify({
+      text: "Olá",
+      source: "text",
+      ideaId: null,
+      version: 0,
+      temporary: false,
+      session: null,
+    }),
+  );
 });
 it.each(["rede", "contrato"])("mostra erro em falha de %s", async (type) => {
   if (type === "rede") evaluate.mockRejectedValueOnce(new Error("offline"));
@@ -126,7 +171,7 @@ it("degrada para texto sem suporte a voz", async () => {
   await submit();
   await advance(600);
   expect(screen.getByText(/Voz sintetizada indisponível/)).toBeTruthy();
-  expect(screen.getByText("Tudo bem?")).toBeTruthy();
+  expect(screen.getAllByText("Tudo bem?")).toHaveLength(2);
   expect(phase()).toBe("Em espera");
 });
 it("interrompe fala e descarta eventos tardios", async () => {
@@ -138,4 +183,46 @@ it("interrompe fala e descarta eventos tardios", async () => {
   act(() => utterance.onstart());
   expect(phase()).toBe("Em espera");
   expect(window.speechSynthesis.cancel).toHaveBeenCalled();
+});
+
+it("continua a ideia sem reenviar todo o histórico e aceita fala longa", async () => {
+  await submit();
+  await advance(600);
+  click("Interromper fala");
+  const speech = "Vamos investigar os riscos. ".repeat(25);
+  evaluate.mockResolvedValueOnce(
+    Response.json({
+      idea: { ...idea, version: 2, turns: 2 },
+      item: { ...turn.item, id: crypto.randomUUID(), analysis: { ...reply.value, speech } },
+    }),
+  );
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Detalhe" } });
+  click("Avaliar");
+  await advance(600);
+  expect(JSON.parse(evaluate.mock.calls[1][0].body)).toMatchObject({
+    ideaId: id,
+    version: 1,
+    session: null,
+  });
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  const utterance = speak.mock.calls[1][0];
+  act(() => utterance.onstart());
+  await advance(46000);
+  expect(phase()).toBe("Falando");
+  click("Interromper fala");
+  expect(phase()).toBe("Em espera");
+});
+it("mudo mantém o diálogo em texto", async () => {
+  fireEvent.click(screen.getByRole("switch", { name: "Silenciar" }));
+  await submit();
+  await advance(600);
+  expect(speak).not.toHaveBeenCalled();
+  expect(screen.getByRole("article")).toBeTruthy();
+});
+it("pesquisa e filtra a biblioteca", async () => {
+  await advance(600);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "jardim" } });
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+  await advance(10);
+  expect(fetchMock.mock.calls.some(([url]) => url.includes("q=jardim&stage=archived"))).toBe(true);
 });

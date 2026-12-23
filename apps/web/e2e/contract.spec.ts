@@ -4,6 +4,8 @@ import Ajv from "ajv/dist/2020";
 import spec from "../../../packages/contracts/openapi.v1.json";
 import v2 from "../../../packages/contracts/openapi.v2.json";
 
+import v3 from "../../../packages/contracts/openapi.v3.json";
+
 const ajv = new Ajv();
 const schemas = spec.components.schemas;
 const base = spec.servers[0].url;
@@ -63,4 +65,55 @@ test("OpenAPI v2 e dados da API em execução", async ({ request }) => {
       ),
     ).toBe(true);
   }
+});
+
+test("v3 valida conversa, conflito, contabilidade e origem da porta web", async ({
+  request,
+  baseURL,
+}) => {
+  const doc = await SwaggerParser.validate("../../packages/contracts/openapi.v3.json");
+  expect(doc.info.version).toBe("3.0.0");
+  const check = new Ajv();
+  for (const [name, schema] of Object.entries(v3.components.schemas))
+    check.addSchema(schema, `#/components/schemas/${name}`);
+  const route = `${base}/api/v3`;
+  const headers = {
+    "Idempotency-Key": crypto.randomUUID(),
+    "X-Provider": "simulated",
+    Origin: baseURL ?? "",
+  };
+  const data = {
+    text: "Organizar tarefas de programadores",
+    source: "text",
+    ideaId: null,
+    version: 0,
+    temporary: false,
+    session: null,
+  };
+  const r = await request.post(`${route}/turns`, { headers, data });
+  expect(r.status()).toBe(200);
+  expect(r.headers()["access-control-allow-origin"]).toBe(baseURL);
+  const body = await r.json();
+  expect(check.validate("#/components/schemas/TurnResult", body)).toBe(true);
+  for (const [path, schema] of [
+    ["ideas", "Library"],
+    [`ideas/${body.idea.id}`, "Thread"],
+    ["accounting", "Accounting"],
+  ]) {
+    const result = await request.get(`${route}/${path}`);
+    expect(check.validate(`#/components/schemas/${schema}`, await result.json())).toBe(true);
+  }
+  const conflict = await request.post(`${route}/turns`, { headers, data });
+  expect(conflict.status()).toBe(409);
+  expect(check.validate("#/components/schemas/Failure", await conflict.json())).toBe(true);
+  const legacy = await request.get(`${base}/api/v2/history/${body.item.id}`);
+  expect((await legacy.json()).analysis.speech.length).toBeLessThanOrEqual(220);
+  expect(
+    (
+      await request.get(`${route}/ideas`, { headers: { Origin: "http://example.org:3001" } })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (await request.delete(`${route}/ideas/${body.idea.id}?version=1&confirm=DELETE`)).status(),
+  ).toBe(204);
 });

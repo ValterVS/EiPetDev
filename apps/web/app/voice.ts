@@ -101,7 +101,10 @@ export const browserSpeech: SpeechOutput = {
     utterance.volume = volume;
     const voices = engine.getVoices().filter((v) => /^pt[-_]br$/i.test(v.lang));
     utterance.voice = voices.find((v) => v.localService) ?? voices[0] ?? null;
-    const timeout = setTimeout(() => finish("Tempo da síntese esgotado."), 45000);
+    const timeout = setTimeout(
+      () => finish("Tempo da síntese esgotado."),
+      Math.max(45000, text.length * 160),
+    );
     function cancel() {
       if (!live) return;
       live = false;

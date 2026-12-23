@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { ApiError, api, type Capabilities, operation } from "./api";
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { ApiError, api, type Capabilities, operation, type Thread } from "./api";
 import { type Device, type Event, initial, labels, transition } from "./machine";
 import { browserSpeech, type Capture, capture } from "./voice";
 
@@ -34,12 +34,15 @@ export function useSimulator() {
   const [volume, setVolume] = useState(0.8);
   const [muted, setMuted] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [thread, setThread] = useState<Thread>();
+  const [saving, setSaving] = useState<boolean>();
   const recording = useRef<Capture | null>(null);
   const send = useCallback((event: Event) => {
     if (["restart", "offline", "simulate", "cancel"].includes(event.type)) {
       recording.current?.cancel();
       recording.current = null;
     }
+    if (event.type === "restart") setThread(undefined);
     dispatch(sendAction(event));
   }, []);
   const offline = device.phase === "offline";
@@ -92,6 +95,28 @@ export function useSimulator() {
     return () => clearTimeout(timer);
   }, [booting, send]);
 
+  const prepareTurn = useEffectEvent(() => {
+    const idea = thread?.idea;
+    const ephemeral = idea?.id === null;
+    const clip = (text: string) => Array.from(text).slice(0, 240).join("");
+    return JSON.stringify({
+      text: device.draft.trim(),
+      source: device.voice ? "voice" : "text",
+      ideaId: idea?.id ?? null,
+      version: idea?.version ?? 0,
+      temporary: ephemeral || saving !== true,
+      session: ephemeral
+        ? {
+            original: idea.original,
+            memory: idea.memory,
+            recent: thread?.items
+              .slice(-3)
+              .map((item) => ({ user: clip(item.text), assistant: clip(item.analysis.speech) })),
+          }
+        : null,
+    });
+  });
+
   const provider = caps?.provider;
   useEffect(() => {
     if (device.phase !== "thinking" && device.phase !== "transcribing") return;
@@ -101,9 +126,7 @@ export function useSimulator() {
     }
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(42000)]);
-    const body =
-      device.audio ??
-      JSON.stringify({ text: device.draft.trim(), source: device.voice ? "voice" : "text" });
+    const body = device.audio ?? prepareTurn();
     let timer: ReturnType<typeof setTimeout>;
     const visible = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, 500);
@@ -113,8 +136,12 @@ export function useSimulator() {
         if (controller.signal.aborted) return;
         setConnected(true);
         setRefresh((n) => n + 1);
-        if (typeof result.value === "string") send({ type: "transcribed", text: result.value });
-        else send({ type: "received", reply: result.value, metrics: result.metrics });
+        if (!("item" in result)) send({ type: "transcribed", text: result.value });
+        else {
+          const { item, idea } = result;
+          setThread((prev) => ({ idea, items: [...(prev?.items ?? []), item] }));
+          send({ type: "received", reply: item.analysis, metrics: item.metrics });
+        }
       })
       .catch((error) => {
         if (controller.signal.aborted) return;
@@ -163,5 +190,12 @@ export function useSimulator() {
     muted,
     setMuted,
     refresh,
+    thread,
+    saving,
+    setSaving,
+    open(next?: Thread) {
+      send({ type: "restart" });
+      setThread(next);
+    },
   };
 }

@@ -1,6 +1,25 @@
 import Ajv from "ajv/dist/2020";
 import contract from "../../../packages/contracts/openapi.v2.json";
 
+import conversations from "../../../packages/contracts/openapi.v3.json";
+export type Memory = Record<
+  keyof typeof conversations.components.schemas.Memory.properties,
+  string
+>;
+export type Stage = "new" | "exploring" | "validating" | "mature" | "archived";
+export type Idea = {
+  id: string | null;
+  title: string;
+  original: string;
+  stage: Stage;
+  version: number;
+  turns: number;
+  memory: Memory;
+  createdAt: string;
+  updatedAt: string;
+};
+export type Thread = { idea: Idea; items: Item[] };
+
 export type Reply = {
   title: string;
   summary: string;
@@ -49,20 +68,28 @@ type Responses = {
   History: Item[];
   Item: Item;
   Health: { status: "UP" };
+  TurnResult: { idea: Idea; item: Item };
+  Thread: Thread;
+  Idea: Idea;
+  Library: Idea[];
   None: undefined;
 };
 const ajv = new Ajv();
 const schemas = contract.components.schemas;
 for (const [name, schema] of Object.entries(schemas))
   ajv.addSchema(schema, `#/components/schemas/${name}`);
-const base = `${contract.servers[0].url}/api/v2`;
+const v3 = new Ajv();
+for (const [name, schema] of Object.entries(conversations.components.schemas))
+  v3.addSchema(schema, `#/components/schemas/${name}`);
+const base = `${contract.servers[0].url}/api`;
 export class ApiError extends Error {}
 export async function api<K extends keyof Responses>(
   path: string,
   key: K,
   opts: RequestInit = {},
 ): Promise<Responses[K]> {
-  const response = await fetch(base + path, {
+  const modern = path.startsWith("/ideas") || path === "/turns";
+  const response = await fetch(base + (modern ? "/v3" : "/v2") + path, {
     cache: "no-store",
     ...opts,
     signal: opts.signal ?? AbortSignal.timeout(5000),
@@ -72,7 +99,8 @@ export async function api<K extends keyof Responses>(
   if (!response.ok) {
     throw new ApiError(ajv.validate(schemas.Failure, data) ? data.message : "Erro na API local.");
   }
-  if (!ajv.validate(`#/components/schemas/${key}`, data)) throw new Error("Resposta incompatível.");
+  if (!(modern ? v3 : ajv).validate(`#/components/schemas/${key}`, data))
+    throw new Error("Resposta incompatível.");
   return data;
 }
 export function operation(provider: string, body: Blob | string, signal: AbortSignal) {
@@ -89,7 +117,7 @@ export function operation(provider: string, body: Blob | string, signal: AbortSi
   const opts = { signal, headers, body, method: "POST" };
   const result =
     typeof body === "string"
-      ? api("/evaluations", "Evaluation", opts)
+      ? api("/turns", "TurnResult", opts)
       : api("/transcriptions", "Transcription", opts);
   return result.finally(() => signal.removeEventListener("abort", cancel));
 }

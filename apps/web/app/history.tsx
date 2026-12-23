@@ -1,7 +1,7 @@
 import { BookOpen, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Reply } from "./api";
-import { api, type Item, type Metrics } from "./api";
+import { api, type Idea, type Metrics, type Stage, type Thread } from "./api";
 
 export function money(micro: number) {
   return `US$ ${(micro / 1000000).toFixed(6).replace(".", ",")}`;
@@ -44,26 +44,102 @@ export function Detail({ analysis, metrics }: { analysis: Reply; metrics: Metric
   );
 }
 
-export function Saved({ refresh, offline }: { refresh: number; offline: boolean }) {
+const labels = {
+  goal: "Objetivo",
+  audience: "Público",
+  problem: "Problema",
+  solution: "Solução",
+  differences: "Diferenciais",
+  risks: "Riscos",
+  hypotheses: "Hipóteses",
+  decisions: "Decisões",
+  pending: "Em aberto",
+  next: "Próximo passo",
+};
+const stages = {
+  new: "Nova",
+  exploring: "Em exploração",
+  validating: "Em validação",
+  mature: "Amadurecida",
+  archived: "Arquivada",
+};
+const options = Object.entries(stages).map(([key, label]) => (
+  <option key={key} value={key}>
+    {label}
+  </option>
+));
+export function Conversation({ thread }: { thread: Thread }) {
+  const { idea, items } = thread;
+  return (
+    <section id="conversa" className="card history conversation" aria-label="Conversa da ideia">
+      <h2>{idea.title}</h2>
+      <details className="memory">
+        <summary>Resumo evolutivo · {idea.id ? stages[idea.stage] : "Temporária"}</summary>
+        <p>Resumo derivado das avaliações. Confira as decisões na conversa.</p>
+        <dl>
+          {(Object.keys(labels) as (keyof typeof labels)[]).map(
+            (key) =>
+              idea.memory[key] && (
+                <div key={key}>
+                  <dt>{labels[key]}</dt>
+                  <dd>{idea.memory[key]}</dd>
+                </div>
+              ),
+          )}
+        </dl>
+      </details>
+      {items.map((item, i) => (
+        <article key={item.id}>
+          <small>
+            {i + 1} · {new Date(item.createdAt).toLocaleString("pt-BR")} ·{" "}
+            {item.source === "voice" ? "Voz" : "Texto"}
+          </small>
+          <p className="message">
+            <strong>Você</strong> {item.text}
+          </p>
+          <p>
+            <strong>EiPet</strong> {item.analysis.speech}
+          </p>
+          <details open={i === items.length - 1}>
+            <summary>Análise da interação {i + 1}</summary>
+            <Detail analysis={item.analysis} metrics={item.metrics} />
+          </details>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+type LibraryProps = {
+  refresh: number;
+  offline: boolean;
+  locked: boolean;
+  active?: Thread;
+  select: (next?: Thread) => void;
+  enabled?: boolean;
+  enable: (value: boolean) => void;
+};
+export function Saved({ refresh, offline, locked, active, select, enabled, enable }: LibraryProps) {
   const [page, setPage] = useState(0);
+  const [query, search] = useState("");
+  const [stage, filter] = useState("");
   const [revision, reload] = useState(0);
-  const [items, setItems] = useState<Item[]>([]);
-  const [selected, select] = useState<Item>();
-  const [enabled, enable] = useState<boolean>();
+  const [items, setItems] = useState<Idea[]>([]);
+  const [editing, edit] = useState<Idea>();
   const [failure, fail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [spent, setSpent] = useState("");
-  const historyPath = `/history?page=${page}&size=5`;
+  const historyPath = `/ideas?page=${page}&q=${encodeURIComponent(query)}&stage=${stage}`;
   useEffect(() => {
     if (offline) return;
-    if (refresh || revision) select(undefined);
+    if (refresh || revision) edit(undefined);
     const controller = new AbortController();
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]);
     async function load() {
       try {
         const [prefs, list, usage] = await Promise.all([
           api("/settings", "Settings", { signal }),
-          api(historyPath, "History", { signal }),
+          api(historyPath, "Library", { signal }),
           api("/usage", "Usage", { signal }),
         ]);
         if (controller.signal.aborted) return;
@@ -81,12 +157,12 @@ export function Saved({ refresh, offline }: { refresh: number; offline: boolean 
     }
     void load();
     return () => controller.abort();
-  }, [historyPath, refresh, revision, offline]);
+  }, [historyPath, refresh, revision, offline, enable]);
   async function update(action: () => Promise<unknown>) {
     setBusy(true);
     try {
       await action();
-      select(undefined);
+      edit(undefined);
       setPage(0);
       reload((n) => n + 1);
     } catch {
@@ -95,31 +171,38 @@ export function Saved({ refresh, offline }: { refresh: number; offline: boolean 
       setBusy(false);
     }
   }
-  async function show(id: string) {
-    setBusy(true);
-    try {
-      select(await api(`/history/${id}`, "Item"));
-    } catch {
-      fail(true);
-    } finally {
-      setBusy(false);
-    }
+  function save(item: Idea) {
+    void update(async () => {
+      const idea = await api(`/ideas/${item.id}`, "Idea", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ version: item.version, title: item.title, stage: item.stage }),
+      });
+      if (active && active.idea.id === idea.id) select({ ...active, idea });
+    });
   }
   const disabled = offline || busy;
+  const blocked = disabled || locked;
   return (
-    <section className="card history saved">
+    <section id="biblioteca" className="card history saved" aria-label="Biblioteca de ideias">
       <div className="row">
         <h2>
-          <BookOpen />
-          Ideias salvas
+          <BookOpen /> Ideias salvas
         </h2>
         <button
           type="button"
           className="clear"
-          disabled={disabled || (!items.length && !page)}
+          disabled={disabled || (!items.length && !page && !query && !stage)}
           onClick={() => {
-            if (window.confirm("Excluir permanentemente todas as ideias salvas?"))
-              void update(() => api("/history?confirm=DELETE", "None", { method: "DELETE" }));
+            if (
+              window.confirm(
+                "Excluir permanentemente todas as ideias salvas, inclusive as fora do filtro?",
+              )
+            )
+              void update(async () => {
+                await api("/history?confirm=DELETE", "None", { method: "DELETE" });
+                select();
+              });
           }}
         >
           <Trash2 />
@@ -132,13 +215,14 @@ export function Saved({ refresh, offline }: { refresh: number; offline: boolean 
           checked={enabled ?? false}
           disabled={disabled || enabled === undefined}
           onChange={() =>
-            void update(() =>
-              api("/settings", "Settings", {
+            void update(async () => {
+              const prefs = await api("/settings", "Settings", {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ historyEnabled: !enabled }),
-              }),
-            )
+              });
+              enable(prefs.historyEnabled);
+            })
           }
         />
         Salvar histórico neste computador
@@ -146,66 +230,154 @@ export function Saved({ refresh, offline }: { refresh: number; offline: boolean 
       {enabled === false && (
         <p>Novas avaliações não serão salvas. As anteriores continuam disponíveis.</p>
       )}
+      {active?.idea.id === null && (
+        <p>
+          Esta conversa é temporária mesmo se você reativar o histórico. Ao trocar de ideia ou
+          recarregar, ela será descartada.
+        </p>
+      )}
       {spent && <p>{spent}</p>}
       {failure && (
         <p role="alert" className="failure">
           Falha ao acessar histórico.{" "}
-          <button type="button" onClick={() => reload((n) => n + 1)}>
+          <button
+            type="button"
+            onClick={() => {
+              edit(undefined);
+              reload((n) => n + 1);
+            }}
+          >
             Tentar novamente
           </button>
         </p>
       )}
+      <div className="filters">
+        <input
+          aria-label="Pesquisar ideias"
+          type="search"
+          placeholder="Pesquisar ideias"
+          maxLength={100}
+          value={query}
+          disabled={offline}
+          onChange={(event) => {
+            search(event.target.value);
+            setPage(0);
+          }}
+        />
+        <select
+          aria-label="Filtrar por etapa"
+          value={stage}
+          disabled={offline}
+          onChange={(event) => {
+            filter(event.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">Todas as etapas</option>
+          {options}
+        </select>
+      </div>
       {!items.length && !failure && <p>Nenhuma ideia nesta página.</p>}
       {items.map((item) => (
-        <div className="row savedRow" key={item.id}>
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => (selected?.id === item.id ? select(undefined) : void show(item.id))}
-          >
-            {item.text}
-          </button>
-          <time>{new Date(item.createdAt).toLocaleDateString("pt-BR")}</time>
-          <button
-            type="button"
-            disabled={disabled}
-            className="icon"
-            aria-label="Excluir ideia"
-            onClick={() =>
-              void update(() => api(`/history/${item.id}`, "None", { method: "DELETE" }))
-            }
-          >
-            <Trash2 />
-          </button>
+        <div className="row savedRow" key={item.id} data-selected={active?.idea.id === item.id}>
+          {editing?.id === item.id ? (
+            <form
+              className="filters"
+              onSubmit={(e) => {
+                e.preventDefault();
+                save(editing);
+              }}
+            >
+              <input
+                aria-label="Título da ideia"
+                required
+                maxLength={80}
+                value={editing.title}
+                onChange={(e) => edit({ ...editing, title: e.target.value })}
+              />
+              <select
+                aria-label="Etapa da ideia"
+                value={editing.stage}
+                onChange={(e) => edit({ ...editing, stage: e.target.value as Stage })}
+              >
+                {options}
+              </select>
+              <button type="submit" disabled={blocked || !editing.title.trim()}>
+                Salvar
+              </button>
+              <button type="button" onClick={() => edit(undefined)}>
+                Cancelar
+              </button>
+            </form>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={blocked}
+                aria-label={item.title}
+                onClick={() =>
+                  void update(async () => {
+                    const thread = await api(`/ideas/${item.id}`, "Thread");
+                    select(thread);
+                    document.querySelector(".interaction")?.scrollIntoView({ block: "center" });
+                  })
+                }
+              >
+                <strong>{item.title}</strong>
+                <small>
+                  {stages[item.stage]} · {item.turns}{" "}
+                  {item.turns === 1 ? "interação" : "interações"} ·{" "}
+                  {new Date(item.updatedAt).toLocaleString("pt-BR")}
+                </small>
+                <span>{item.memory.solution || item.memory.goal}</span>
+              </button>
+              <button type="button" className="clear" disabled={blocked} onClick={() => edit(item)}>
+                Editar
+              </button>
+              <button
+                type="button"
+                className="clear"
+                disabled={blocked}
+                onClick={() =>
+                  save({ ...item, stage: item.stage === "archived" ? "exploring" : "archived" })
+                }
+              >
+                {item.stage === "archived" ? "Reativar" : "Arquivar"}
+              </button>
+              <button
+                type="button"
+                disabled={disabled}
+                className="icon"
+                aria-label="Excluir ideia"
+                onClick={() => {
+                  if (window.confirm(`Excluir “${item.title}” e toda a conversa?`))
+                    void update(async () => {
+                      await api(
+                        `/ideas/${item.id}?version=${item.version}&confirm=DELETE`,
+                        "None",
+                        { method: "DELETE" },
+                      );
+                      if (active?.idea.id === item.id) select();
+                    });
+                }}
+              >
+                <Trash2 />
+              </button>
+            </>
+          )}
         </div>
       ))}
-      {selected && (
-        <div className="stored">
-          <p>{selected.text}</p>
-          <Detail analysis={selected.analysis} metrics={selected.metrics} />
-        </div>
-      )}
-      {(page > 0 || items.length === 5) && (
+      {(page > 0 || items.length === 10) && (
         <div className="row">
-          <button
-            type="button"
-            disabled={disabled || page === 0}
-            onClick={() => {
-              select(undefined);
-              setPage(page - 1);
-            }}
-          >
+          <button type="button" disabled={disabled || page === 0} onClick={() => setPage(page - 1)}>
             <ChevronLeft />
             Anterior
           </button>
           <span>Página {page + 1}</span>
           <button
             type="button"
-            disabled={disabled || items.length < 5}
-            onClick={() => {
-              select(undefined);
-              setPage(page + 1);
-            }}
+            disabled={disabled || items.length < 10}
+            onClick={() => setPage(page + 1)}
           >
             Próxima
             <ChevronRight />
