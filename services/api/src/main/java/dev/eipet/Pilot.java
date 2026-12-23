@@ -40,7 +40,7 @@ record Pilot(
                 rate(env, "EIPET_LIMIT_MICRO_USD", 1, 100000),
                 rate(env, "EIPET_INPUT_USD_M", 1, 10000),
                 rate(env, "EIPET_OUTPUT_USD_M", 5, 10000),
-                rate(env, "EIPET_MINUTE_MICRO_USD", 1, 10000000),
+                rate(env, "EIPET_MINUTE_MICRO_USD", 4500, 10000000),
                 effort.equals("medium"));
     }
 

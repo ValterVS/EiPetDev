@@ -197,6 +197,16 @@
               }
             }
           },
+          "413": {
+            "description": "Entrada serializada acima do limite local",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
           "415": {
             "description": "Formato não aceito",
             "content": {
@@ -734,6 +744,16 @@
           },
           "400": {
             "description": "Entrada inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A interação pertence a uma conversa. Use a exclusão confirmada da ideia na v3.",
             "content": {
               "application/json": {
                 "schema": {

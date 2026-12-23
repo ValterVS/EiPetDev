@@ -42,6 +42,31 @@ class StorageTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void separatesKnownReservedAndInterruptedCosts() throws Exception {
+        var pilot = new Pilot("openai", "fixture", "fixture", 100000, 1, 5, 4500, false);
+        var budget = new Ledger(db, pilot, mapper);
+        long previous = budget.usage().committedMicroUsd();
+        long uncertain = budget.usage().uncertainMicroUsd();
+        var pending = budget.reserve(UUID.randomUUID(), false);
+        var success = budget.reserve(UUID.randomUUID(), false);
+        var audio = budget.reserve(UUID.randomUUID(), true);
+        budget.configure(false);
+        budget.finish(
+                success, new Answer<>("fixture", 100, 10, "req_example"), "privado", "text", 1);
+        budget.abandon(audio.id(), true, Problem.cancelled(), 12L);
+        var result = budget.accounting(0);
+        assertThat(result)
+                .containsEntry("reservedMicroUsd", 22000L)
+                .containsEntry("completedMicroUsd", 150L)
+                .containsEntry("uncertainMicroUsd", uncertain + 4500)
+                .containsEntry("availableMicroUsd", 100000L - previous - 26650);
+        assertThat(mapper.writeValueAsString(result))
+                .contains(pending.id().toString(), "req_example", "CANCELLED")
+                .doesNotContain("privado");
+    }
+
+    @Test
     void migrationAndReadiness() throws Exception {
         assertThat(
                         db.queryForObject(
@@ -120,6 +145,10 @@ class StorageTest {
             }
             assertThat(count).isOne();
             assertThat(budget.usage().uncertainMicroUsd()).isEqualTo(22000);
+            assertThat(budget.accounting(0))
+                    .containsEntry("uncertainMicroUsd", 22000L)
+                    .containsEntry("reservedMicroUsd", 0L)
+                    .containsEntry("availableMicroUsd", 0L);
             assertThatThrownBy(() -> tx.execute(s -> budget.reserve(UUID.randomUUID(), true)))
                     .isInstanceOf(Problem.class);
         }

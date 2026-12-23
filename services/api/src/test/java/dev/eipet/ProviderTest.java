@@ -23,9 +23,106 @@ class ProviderTest {
     private volatile String request;
     private volatile String path;
     private int status = 200;
-    private final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+    private final java.util.concurrent.CountDownLatch release =
+            new java.util.concurrent.CountDownLatch(1);
     private volatile boolean hold;
     private String response = "{}";
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+        "401,invalid_api_key,CREDENTIAL",
+        "403,permission_denied,PERMISSION",
+        "404,model_not_found,MODEL",
+        "400,invalid_json_schema,CONFIGURATION",
+        "429,insufficient_quota,QUOTA",
+        "429,rate_limit_exceeded,RATE_LIMIT",
+        "500,secret,UPSTREAM"
+    })
+    void classifies(int http, String code, String category) throws Exception {
+        status = http;
+        response =
+                mapper.writeValueAsString(
+                        Map.of(
+                                "error",
+                                Map.of("message", "private", "type", "error", "code", code)));
+        try (var ai = client()) {
+            assertThatThrownBy(() -> ai.evaluate("private"))
+                    .isInstanceOfSatisfying(
+                            Problem.class,
+                            e -> {
+                                assertThat(e.code).isEqualTo(category);
+                                assertThat(e.getMessage()).doesNotContain("private", "secret");
+                                assertThat(e.externalStatus).isEqualTo(http);
+                                if (code.equals("secret")) assertThat(e.externalCode).isNull();
+                            });
+            assertThat(calls).hasValue(1);
+        }
+    }
+
+    @Test
+    void oneResponseUpdatesMemoryAndSpeech() throws Exception {
+        var c =
+                new Context(
+                        "Organizar tarefas para programadores",
+                        null,
+                        java.util.List.of(),
+                        "Organizar tarefas para programadores");
+        var content = new Simulated().converse(c).value();
+        response =
+                mapper.writeValueAsString(
+                        Map.of(
+                                "status",
+                                "completed",
+                                "output",
+                                java.util.List.of(
+                                        Map.of(
+                                                "type",
+                                                "message",
+                                                "content",
+                                                java.util.List.of(
+                                                        Map.of(
+                                                                "type",
+                                                                "output_text",
+                                                                "text",
+                                                                mapper.writeValueAsString(
+                                                                        content)))))));
+        try (var ai = client()) {
+            var reply = ai.converse(c);
+            assertThat(reply.value()).isEqualTo(content);
+            assertThat(content.analysis().speech().length()).isGreaterThan(220);
+            assertThat(calls).hasValue(1);
+            assertThat(request)
+                    .contains("memory", "analysis")
+                    .doesNotContain("maxLength", "pattern", "tools");
+            response = response.replace("decisions", "unrecognized");
+            assertThatThrownBy(() -> ai.converse(c)).isInstanceOf(Problem.class);
+        }
+    }
+
+    @Test
+    void reducesBeforeReserving() throws Exception {
+        try (var ai = client()) {
+            var memory = Memory.seed("ideia", new Simulated().evaluate("ideia").value());
+            String large = "🍎".repeat(240);
+            var recent = java.util.Collections.nCopies(3, new Recent(large, large));
+            var context = ai.prepare(new Context("original", memory, recent, large.repeat(2)));
+            assertThat(context.recent()).hasSizeLessThan(3);
+            assertThat(context.memory()).isEqualTo(memory);
+            assertThat(context.original()).isEqualTo("original");
+            assertThatThrownBy(
+                            () ->
+                                    ai.prepare(
+                                            new Context(
+                                                    large.repeat(4),
+                                                    memory,
+                                                    recent,
+                                                    large.repeat(4))))
+                    .isInstanceOfSatisfying(
+                            Problem.class, e -> assertThat(e.status).isEqualTo(413));
+            assertThat(calls).hasValue(0);
+            assertThat(pilot.reserve(false)).isEqualTo(22000);
+        }
+    }
 
     @BeforeEach
     void listen() throws Exception {

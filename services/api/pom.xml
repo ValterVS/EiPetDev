@@ -50,7 +50,7 @@
       <resource><directory>src/main/resources</directory></resource>
       <resource>
         <directory>../../packages/contracts</directory>
-        <includes><include>openapi.v2.json</include></includes>
+        <includes><include>openapi.v2.json</include><include>openapi.v3.json</include></includes>
       </resource>
     </resources>
     <plugins>

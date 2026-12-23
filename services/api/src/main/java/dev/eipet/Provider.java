@@ -5,6 +5,14 @@ import java.util.Set;
 
 interface Evaluator {
     Answer<Analysis> evaluate(String idea);
+
+    Answer<Conversation> converse(Context context);
+
+    default Context prepare(Context context) {
+        return context;
+    }
+
+    default void checkInput(String input) {}
 }
 
 interface Transcriber {
@@ -15,7 +23,11 @@ interface Synthesizer {
     byte[] synthesize(String speech);
 }
 
-record Answer<T>(T value, Integer inputTokens, Integer outputTokens) {
+record Answer<T>(T value, Integer inputTokens, Integer outputTokens, String requestId) {
+    Answer(T value, Integer input, Integer output) {
+        this(value, input, output, null);
+    }
+
     Answer {
         if (value == null
                 || inputTokens != null && inputTokens < 0
@@ -41,7 +53,7 @@ record Analysis(
         check(assessment, 500);
         check(nextAction, 240);
         if (question != null) check(question, 180);
-        check(speech, 220);
+        check(speech, 900);
         check(emotion, 12);
         check(reaction, 12);
         if (!Set.of("happy", "curious", "thoughtful").contains(emotion)
@@ -52,9 +64,26 @@ record Analysis(
         }
     }
 
+    Analysis legacy() {
+        return new Analysis(
+                title,
+                summary,
+                assessment,
+                strengths,
+                risks,
+                hypotheses,
+                nextAction,
+                question,
+                Context.clip(speech, 220),
+                emotion,
+                reaction);
+    }
+
     static void check(String value, int limit) {
-        if (value == null || value.isBlank() || value.codePointCount(0, value.length()) > limit)
-            throw Problem.invalid();
+        if (value == null
+                || value.isBlank()
+                || value.indexOf(0) >= 0
+                || value.codePointCount(0, value.length()) > limit) throw Problem.invalid();
     }
 }
 
@@ -81,34 +110,41 @@ class Simulated implements Provider {
                         "Proposta recebida: " + excerpt,
                         concise
                                 ? "A descrição é curta. Falta demonstrar em qual situação a"
-                                      + " proposta faz diferença."
+                                        + " proposta faz diferença."
                                 : "Antes de construir a solução, compare a experiência proposta com"
-                                      + " o que a pessoa faz hoje.",
+                                        + " o que a pessoa faz hoje.",
                         List.of(
                                 reminder
                                         ? "O momento do aviso pode ser testado manualmente."
                                         : "A proposta pode ser explorada com uma demonstração"
-                                              + " simples."),
+                                                + " simples."),
                         List.of(
                                 reminder
                                         ? "Alertas frequentes podem virar distração."
                                         : "A nova rotina pode exigir mais esforço que a alternativa"
-                                              + " atual."),
+                                                + " atual."),
                         List.of(
                                 "Hipótese: o problema se repete e a pessoa voltaria a usar a"
-                                    + " solução."),
+                                        + " solução."),
                         reminder
                                 ? "Simule um aviso no horário escolhido por uma pessoa e observe se"
-                                      + " ela age."
+                                        + " ela age."
                                 : "Mostre um esboço a uma pessoa e peça que tente resolver uma"
-                                      + " tarefa sem instruções.",
+                                        + " tarefa sem instruções.",
                         "Quando esse problema aconteceu pela última vez?",
                         reminder
                                 ? "Teste um aviso manual. Ele ajudou ou interrompeu a pessoa?"
                                 : "Antes de construir, teste um esboço. Quando o problema aconteceu"
-                                      + " pela última vez?",
+                                        + " pela última vez?",
                         concise ? "curious" : "thoughtful",
                         concise ? "sparkle" : "nod"),
+                null,
+                null);
+    }
+
+    public Answer<Conversation> converse(Context context) {
+        return new Answer<>(
+                SimulatedConversation.respond(context, evaluate(context.original()).value()),
                 null,
                 null);
     }

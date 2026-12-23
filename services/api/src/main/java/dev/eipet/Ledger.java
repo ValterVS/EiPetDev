@@ -65,14 +65,28 @@ from operations where provider='openai'
     }
 
     // O lock só abrange a reserva ou a conclusão, nunca a chamada de rede.
-    private long lock() {
+    long lock() {
         return db.queryForObject(
                 "select revision from local_profile where id=1 for update", Long.class);
     }
 
     @Transactional
     public Ticket reserve(UUID id, boolean audio) {
+        return reserve(id, audio, null);
+    }
+
+    @Transactional
+    public Ticket reserve(UUID id, boolean audio, Prepared plan) {
         long revision = lock();
+        if (plan != null) {
+            if (revision != plan.revision()) throw Problem.cancelled();
+            if (plan.idea() != null
+                    && !db.queryForObject(
+                            "select exists(select 1 from ideas where id=? and version=?)",
+                            Boolean.class,
+                            plan.idea().id(),
+                            plan.idea().version())) throw Problem.cancelled();
+        }
         long price = pilot.reserve(audio);
         if (db.queryForObject(
                 "select exists(select 1 from operations where id=?)", Boolean.class, id))
@@ -95,58 +109,127 @@ from operations where provider='openai'
 
     @Transactional
     public Metrics finish(Ticket ticket, Answer<?> answer, String text, String source, long ms) {
+        return complete(ticket, answer, text, source, ms, null).metrics();
+    }
+
+    @Transactional
+    public Operations.Result complete(
+            Ticket ticket, Answer<?> answer, String text, String source, long ms, Prepared plan) {
         long current = lock();
         long cost = pilot.estimate(ticket.audio(), answer);
         int rows =
                 db.update(
                         """
-update operations set status='success', cost=?, input_tokens=?, output_tokens=?, latency_ms=?
+update operations set status='success', cost=?, input_tokens=?, output_tokens=?, latency_ms=?,provider_request_id=?
 where id=? and status='reserved'
 """,
                         cost,
                         answer.inputTokens(),
                         answer.outputTokens(),
                         ms,
+                        answer.requestId(),
                         ticket.id());
         if (rows != 1) throw Problem.cancelled();
-        if (!ticket.audio() && current == ticket.revision() && enabled()) {
-            try {
-                db.update(
-                        """
-                        insert into interactions(id,mode,source,phrase,analysis)
-                        values(?,'idea',?,?,?::jsonb)
-                        """,
-                        ticket.id(),
-                        source,
-                        text,
-                        mapper.writeValueAsString(answer.value()));
-            } catch (JsonProcessingException e) {
-                throw Problem.invalid();
-            }
+        var metrics =
+                new Metrics(
+                        pilot.name(),
+                        ticket.model(),
+                        ms,
+                        answer.inputTokens(),
+                        answer.outputTokens(),
+                        cost);
+        boolean save = current == ticket.revision() && enabled();
+        if (plan != null) {
+            var turn =
+                    Ideas.finish(
+                            db,
+                            mapper,
+                            plan,
+                            ticket.id(),
+                            text,
+                            source,
+                            (Conversation) answer.value(),
+                            metrics,
+                            save && !plan.temporary());
+            return new Operations.Result(turn, metrics);
         }
-        return new Metrics(
-                pilot.name(),
-                ticket.model(),
-                ms,
-                answer.inputTokens(),
-                answer.outputTokens(),
-                cost);
+        if (!ticket.audio() && save) {
+            var a = (Analysis) answer.value();
+            Ideas.finish(
+                    db,
+                    mapper,
+                    new Prepared(null, current, false, new Context(text, null, List.of(), text)),
+                    ticket.id(),
+                    text,
+                    source,
+                    new Conversation(a, Memory.seed(text, a)),
+                    metrics,
+                    true);
+        }
+        return new Operations.Result(answer.value(), metrics);
     }
 
     void abandon(UUID id, boolean cancelled) {
+        abandon(id, cancelled, null, null);
+    }
+
+    void abandon(UUID id, boolean cancelled, Problem problem, Long latency) {
         db.update(
-                "update operations set status=? where id=? and status='reserved'",
+                """
+update operations set status=?,error_category=?,external_status=?,external_code=?,provider_request_id=?,latency_ms=?
+where id=? and status='reserved'
+""",
                 cancelled ? "cancelled" : "unknown",
+                problem == null ? null : problem.code,
+                problem == null ? null : problem.externalStatus,
+                problem == null ? null : problem.externalCode,
+                problem == null ? null : problem.requestId,
+                latency,
                 id);
     }
 
-    private static final String SELECT =
+    @Transactional(
+            isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ,
+            readOnly = true)
+    public java.util.Map<String, Object> accounting(int page) {
+        if (page < 0) throw new Problem(400, "PAGE", "Página inválida.");
+        var usage = usage();
+        long reserved =
+                db.queryForObject(
+                        "select coalesce(sum(cost),0) from operations where provider='openai' and"
+                                + " status='reserved'",
+                        Long.class);
+        return java.util.Map.of(
+                "limitMicroUsd",
+                pilot.limit(),
+                "availableMicroUsd",
+                Math.max(0, pilot.limit() - usage.committedMicroUsd()),
+                "committedMicroUsd",
+                usage.committedMicroUsd(),
+                "reservedMicroUsd",
+                reserved,
+                "uncertainMicroUsd",
+                usage.uncertainMicroUsd() - reserved,
+                "completedMicroUsd",
+                usage.committedMicroUsd() - usage.uncertainMicroUsd(),
+                "operations",
+                db.queryForList(
+                        """
+select id,to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as created_at,
+       capability,provider,model,status,cost,input_tokens,output_tokens,latency_ms,
+       error_category,external_status,external_code,provider_request_id
+from operations where provider='openai' order by created_at desc,id desc limit 50 offset ?
+""",
+                        50L * page));
+    }
+
+    static final String SELECT =
             """
             select i.*, o.provider,o.model,o.latency_ms,o.input_tokens,o.output_tokens,o.cost
             from interactions i join operations o using(id)
             """;
 
-    private Item read(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+    Item read(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         try {
             return new Item(
                     rs.getObject("id", UUID.class),
@@ -167,29 +250,48 @@ where id=? and status='reserved'
         }
     }
 
+    private Item legacy(java.sql.ResultSet r, int index) throws java.sql.SQLException {
+        var item = read(r, index);
+        return new Item(
+                item.id(),
+                item.createdAt(),
+                item.mode(),
+                item.source(),
+                item.text(),
+                item.analysis().legacy(),
+                item.metrics());
+    }
+
     List<Item> list(int page, int size) {
         if (page < 0 || size < 1 || size > 50)
             throw new Problem(400, "PAGE", "Página ou tamanho inválido.");
         return db.query(
                 SELECT + " order by i.created_at desc,i.id desc limit ? offset ?",
-                this::read,
+                this::legacy,
                 size,
                 (long) page * size);
     }
 
     Item detail(UUID id) {
-        return db.query(SELECT + " where i.id=?", this::read, id).stream()
+        return db.query(SELECT + " where i.id=?", this::legacy, id).stream()
                 .findFirst()
                 .orElseThrow(() -> new Problem(404, "NOT_FOUND", "Interação não encontrada."));
     }
 
-    void remove(UUID id) {
-        db.update("delete from interactions where id=?", id);
+    @Transactional
+    public void remove(UUID id) {
+        lock();
+        if (db.queryForObject(
+                "select exists(select 1 from interactions i join ideas a on a.id=i.idea_id where"
+                        + " i.id=? and a.turns>1)",
+                Boolean.class,
+                id)) throw new Problem(409, "THREAD", "Exclua a ideia completa na biblioteca.");
+        db.update("delete from ideas where id=(select idea_id from interactions where id=?)", id);
     }
 
     @Transactional
     public void clear() {
         db.update("update local_profile set revision=revision+1 where id=1");
-        db.update("delete from interactions");
+        db.update("delete from ideas");
     }
 }

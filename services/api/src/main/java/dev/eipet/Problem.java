@@ -4,6 +4,17 @@ class Problem extends RuntimeException {
     final int status;
     final String code;
 
+    Integer externalStatus;
+    String externalCode;
+    String requestId;
+
+    Problem external(int status, String code, String id) {
+        externalStatus = status;
+        externalCode = code;
+        requestId = id;
+        return this;
+    }
+
     Problem(int status, String code, String message) {
         super(message);
         this.status = status;
