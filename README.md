@@ -1,108 +1,142 @@
 # EiPetDev
 
-Assistente de mesa com um mascote interativo. Na **Etapa 01 — Fundação e Simulador**, o navegador representa o dispositivo e uma API local responde a frases digitadas. Dá para experimentar o ciclo completo sem placa, microfone, Docker ou chave de IA.
+**Etapa 02.1 — Conversas por ideia.** Apresente uma proposta, responda à pergunta do EiPet e explore alternativas na mesma conversa. A biblioteca permite buscar, renomear, arquivar e retomar ideias. Cada troca separa a fala adaptável da análise. O mascote é provisório. A escala 1:1 mostra 320 × 240 pixels CSS quando há espaço.
 
-## Primeira execução
+**Já tem o clone Windows do piloto?** Siga primeiro o [roteiro para preservar a alteração de CORS, o banco e as reservas](docs/atualizacao.md).
 
-Use Git, Node.js 24.22.3 com Corepack, **JDK** 21 (incluindo `javac`) e navegador moderno. A instalação inicial requer internet para baixar dependências. O Maven Wrapper baixa o Maven e confere o SHA-256. Os exemplos partem da branch de trabalho enquanto o PR está em rascunho.
+O padrão é **simulado**, sem credenciais nem acesso a serviços de IA. A análise segue regras locais e a transcrição simulada retorna sempre uma frase de exemplo editável. O aplicativo local de usuário único salva texto e análises por padrão em PostgreSQL. Não há login, deploy ou firmware executável.
 
-### macOS
+## Custos e atualização do piloto no Windows
 
-Instale o Node da linha 24 pelo instalador do Node.js ou pelo seu gerenciador de versões e o Temurin JDK 21 para a arquitetura do Mac. No Terminal, use a pasta em que deseja clonar o projeto.
+O painel mostra **Consumo local** em Ideias salvas, com alertas de 50%, 80% e 100%. O teto acumulado autorizado é US$ 1,00 incluindo operações anteriores. O modo real requer configuração explícita em um terminal privado da API. Veja o [bloco PowerShell de homologação](docs/piloto.md#roteiro-somente-após-autorização).
 
-```sh
-git clone --branch feat/foundation-simulator https://github.com/ValterVS/EiPetDev.git
-cd EiPetDev
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-javac -version
-corepack enable
-pnpm install --frozen-lockfile
-pnpm api
-```
-
-### Windows
-
-Instale Git for Windows, Node.js 24 e Temurin JDK 21. No instalador do JDK, habilite PATH e JAVA_HOME. Abra um novo PowerShell.
+Com os servidores desligados, clone limpo na branch do PR e o ambiente Java 21 e pnpm 10.32.1 selecionado conforme abaixo, atualize na raiz. Se houver alterações locais siga primeiro o [roteiro de preservação](docs/atualizacao.md).
 
 ```powershell
-git clone --branch feat/foundation-simulator https://github.com/ValterVS/EiPetDev.git
+git status -sb
+git switch feat/intelligence-voice-history
+git pull --ff-only origin feat/intelligence-voice-history
+pnpm.cmd install --frozen-lockfile
+pnpm.cmd db:up
+$env:EIPET_PROVIDER = 'simulated'
+pnpm.cmd api
+```
+
+Em outro terminal sem credenciais, use `pnpm.cmd --filter web dev --port 3001` com as origens configuradas abaixo. Para a homologação real, pare a API simulada e execute o bloco do piloto mantendo o mesmo banco. Jamais informe a chave no frontend.
+
+## Pré-requisitos
+
+- Git, Docker Desktop com Compose v2 e containers Linux, navegador moderno e FFmpeg no PATH (com decodificação de Opus e AAC, e libopus para testes).
+- Node.js 24.22.3 de referência, Corepack 0.36.0, pnpm 10.32.1, JDK 21. O Node 24.19.0 também atende ao intervalo do projeto. Use o Wrapper Maven 3.9.11 incluído. Não é necessário substituir npm, pnpm 11 ou JDK 25 de outros projetos.
+- PostgreSQL 17.9 Alpine pelo Compose. O fluxo v2/v3 requer banco. Com dependências e imagem já baixadas, o modo simulado funciona sem internet. A voz nativa pode depender do sistema e de rede. Se quiser operação estritamente local, marque Mudo.
+
+## Windows e PowerShell
+
+Com Git e Docker Desktop instalados, abra o Docker Desktop e instale o JDK e FFmpeg se necessário.
+
+```powershell
+winget install -e --id EclipseAdoptium.Temurin.21.JDK
+winget install -e --id Gyan.FFmpeg
+```
+
+Em um novo PowerShell, clone a branch de revisão. Após integração, use a branch principal.
+
+```powershell
+git clone --branch feat/intelligence-voice-history https://github.com/ValterVS/EiPetDev.git
 Set-Location EiPetDev
+```
+
+Para selecionar o JDK apenas no terminal atual, use o diretório de instalação do Temurin 21. Se quiser a versão exata do Node, extraia o ZIP oficial 24.22.3 da arquitetura do PC, confira o SHA-256 publicado e prefixe o PATH com a pasta do node.exe. Com fnm já instalado, use `fnm env --shell powershell | Out-String | Invoke-Expression`, `fnm install 24.22.3` e `fnm use 24.22.3`. O Node 24.19.0 existente dispensa essa troca.
+
+```powershell
+$env:JAVA_HOME = (Get-ChildItem "$env:ProgramFiles\Eclipse Adoptium\jdk-21*" -Directory | Select-Object -First 1).FullName
+$tools = Join-Path $env:LOCALAPPDATA 'EiPetDev\corepack'
+New-Item -ItemType Directory -Force -Path $tools | Out-Null
+corepack.cmd enable --install-directory $tools pnpm
+$env:Path = "$tools;$env:JAVA_HOME\bin;$env:Path"
+node -v
 javac -version
+pnpm.cmd -v
+ffmpeg -version
+docker compose version
+pnpm.cmd install --frozen-lockfile
+```
+
+Se faltar Corepack, instale-o no diretório de ferramentas do usuário com `npm.cmd install --prefix $tools corepack@0.36.0` e use `& "$tools\node_modules\.bin\corepack.cmd" enable --install-directory $tools pnpm`. Os lançadores .cmd evitam depender de permissões para .ps1.
+
+Na raiz, crie a configuração uma vez. O comando gera uma senha aleatória para um **banco novo** e não sobrescreve arquivos. Se já usa um volume da Etapa 01, preserve a senha e a porta dele.
+
+```powershell
+if (!(Test-Path .env)) { node -e "const fs=require('node:fs');fs.writeFileSync('.env',fs.readFileSync('.env.example','utf8').replace('POSTGRES_PASSWORD=','POSTGRES_PASSWORD='+require('node:crypto').randomBytes(24).toString('hex')),{flag:'wx',mode:384})" }
+pnpm.cmd db:up
+pnpm.cmd api
+```
+
+No segundo PowerShell, entre na mesma pasta, selecione o mesmo Node e rode:
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\EiPetDev\corepack;$env:Path"
+pnpm.cmd dev
+```
+
+## macOS Apple Silicon
+
+Instale Docker Desktop para Apple Silicon. Com Homebrew e nvm disponíveis, use um JDK arm64 e a versão indicada em .node-version. O JDK 21 pode coexistir com outros JDKs.
+
+```sh
+brew install --cask temurin@21
+brew install ffmpeg
+git clone --branch feat/intelligence-voice-history https://github.com/ValterVS/EiPetDev.git
+cd EiPetDev
+nvm install 24.22.3
+nvm use 24.22.3
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+export PATH="$JAVA_HOME/bin:$PATH"
 corepack enable
 pnpm install --frozen-lockfile
+test -f .env || node -e "const fs=require('node:fs');fs.writeFileSync('.env',fs.readFileSync('.env.example','utf8').replace('POSTGRES_PASSWORD=','POSTGRES_PASSWORD='+require('node:crypto').randomBytes(24).toString('hex')),{flag:'wx',mode:384})"
+pnpm db:up
 pnpm api
 ```
 
-O script da API seleciona `mvnw.cmd` no Windows e `./mvnw` no macOS. Não é necessário instalar Bash no Windows.
+No segundo terminal, na raiz, use `nvm use 24.22.3` e `pnpm dev`.
 
-### Nos dois sistemas
+## Experimente
 
-Deixe a API aberta. Em outro terminal na raiz do clone, rode `pnpm dev` e abra [o painel local](http://127.0.0.1:3000). Espere **API conectada** e **Em espera**.
+Abra [o painel local](http://127.0.0.1:3000). Confirme **API conectada** e **Simulado**. Digite “Um lembrete para regar minhas plantas” e pressione Enter ou Avaliar. Shift+Enter insere nova linha. Para testar voz, use Gravar, autorize o microfone, fale e pressione Parar. Revise o texto antes de avaliar. A leitura sintetizada pode ser interrompida.
 
-1. Pressione **Falar** e digite “Tenho uma ideia para a mesa”.
-2. Clique em **Enviar** ou pressione Enter. Shift+Enter insere uma nova linha.
-3. Confira **Ouvindo → Pensando → Falando → Em espera**. A resposta fica abaixo do botão. Compare com “Olá” para ver a outra reação.
-4. Teste o modo offline, a simulação de erro e o reinício. O histórico mostra os últimos oito eventos da aba. O tema acompanha o sistema até a troca manual. O movimento pode ser reduzido no painel ou pelo sistema.
+Responda no mesmo campo para desenvolver a ideia. Use **Nova ideia** para trocar de assunto e **Ideias salvas** para retomar uma conversa. Em **Ver conversa e análise**, abra o resumo evolutivo ou a análise de qualquer interação. Recarregue para conferir as ideias salvas. Desmarque a opção de histórico para impedir novas gravações textuais. A exclusão total exige confirmação. Histórico de eventos é um registro temporário de estados na aba. Para encerrar, use Ctrl+C nos terminais e `pnpm db:down` sem remover volumes.
 
-Para encerrar, pressione Ctrl+C nos dois terminais.
+## Arquitetura e API
 
-## Componentes e versões
+| Caminho            | Responsabilidade                                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| apps/web           | Next.js 16.5.3, React 19.3.1, TypeScript 5.9.3 estrito, MediaRecorder e síntese nativa                                                                            |
+| services/api       | Spring Boot 3.5.16, JDBC, Flyway, SDK oficial OpenAI Java 5.10.0 e simulação determinística                                                                       |
+| packages/contracts | [OpenAPI v1](packages/contracts/openapi.v1.json) preservado e [OpenAPI v2](packages/contracts/openapi.v2.json) e [OpenAPI v3](packages/contracts/openapi.v3.json) |
+| firmware/device    | [Fronteira do futuro firmware](firmware/device/README.md)                                                                                                         |
 
-| Caminho              | Função                                             | Versões de referência                                                                   |
-| -------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Raiz                 | Workspace e ferramentas                            | Node 24.22.3, Corepack 0.36.0, pnpm 10.32.1, Biome 2.6.11                               |
-| `apps/web`           | Painel, máquina de estados e SVG                   | Next.js 16.5.3, React 19.3.1, TypeScript 5.9.3 estrito, Vitest 5.1.2, Playwright 1.66.1 |
-| `services/api`       | Validação e respostas determinísticas              | Java 21, Spring Boot 3.5.16, Maven 3.9.11, Wrapper 3.3.4                                |
-| `packages/contracts` | Protocolo validado pelo navegador e nos testes     | OpenAPI 3.1.0, contrato 1.0.0                                                           |
-| `compose.yaml`       | Infraestrutura opcional                            | PostgreSQL 17.9 Alpine, Docker Compose v2 com suporte a --wait                          |
-| `firmware/device`    | [Preparação documental](firmware/device/README.md) | ESP32-S3, PlatformIO, C++ e LVGL previstos                                              |
+A API escuta em 127.0.0.1:8090. Use `GET /api/health` para saúde e `GET /api/v2/ready` para a conexão com o banco. A rota antiga `POST /api/v1/interactions` aceita até 280 caracteres e continua simulada, sem histórico. O painel usa as [rotas v2 e v3](docs/architecture/fluxo.md). O Compose e o lançador da API leem .env da raiz. Variáveis do processo têm precedência. Nunca coloque credenciais no painel.
 
-## API local
+## Testes na raiz
 
-O painel envia JSON diretamente para a API em `http://127.0.0.1:8090`. O perfil `local` de `pnpm api` habilita CORS para `http://localhost:3000` e `http://127.0.0.1:3000`.
+| Comando                            | Verificação                                                       |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| `pnpm lint` / `pnpm format`        | Biome 2.6.11, checagem ou correções                               |
+| `pnpm typecheck` / `pnpm test`     | TypeScript e Vitest 5.1.2 sem banco                               |
+| `pnpm build`                       | Build do painel                                                   |
+| `pnpm test:api` / `pnpm build:api` | JUnit e Spring com PostgreSQL real, ou Maven verify incluindo JAR |
+| `pnpm contract`                    | Contratos e respostas dos serviços reais em loopback              |
+| `pnpm e2e`                         | Contratos e cenários Playwright 1.66.1 com sinal sintético        |
 
-- `GET /api/health` retorna `{"status":"UP"}` quando a API atende requisições.
-- `POST /api/v1/interactions` aceita `{"text":"Minha ideia"}` com `Content-Type: application/json`. Use de 1 a 280 caracteres com conteúdo. O único campo permitido é `text`.
-- O corpo de sucesso contém `title`, `speech`, `emotion`, `reaction` e `nextState`. A ocorrência de “ideia” seleciona a resposta curiosa. As demais frases selecionam a alegre.
-- Cada requisição recebe `X-Request-Id`. Entradas inválidas retornam HTTP 400 com `code` e `message`. Consulte o [contrato completo](packages/contracts/openapi.v1.json).
+Antes do E2E, execute `pnpm --filter web exec playwright install chromium`. Se já houver Chromium compatível, é possível definir PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. Feche os servidores das portas 3000 e 8090. Os comandos de integração da raiz criam PostgreSQL isolado com nome único, porta dinâmica e dados em tmpfs. O encerramento afeta só esse projeto temporário. Não rode testes de exclusão diretamente em um banco pessoal. A [CI](.github/workflows/ci.yml) usa o build web de produção, fixtures e serviços locais.
 
-## Banco opcional
+## Problemas frequentes
 
-O ciclo usa apenas memória da aba e não requer persistência. Para testar a infraestrutura, inicie Docker Desktop. Copie `.env.example` para `.env` se ainda não existir, com `cp .env.example .env` no macOS ou `Copy-Item .env.example .env` no PowerShell. Defina uma senha local inédita em `POSTGRES_PASSWORD`. Não versione esse arquivo.
+- **API indisponível** — verifique `docker compose ps`, a senha original do volume e [a prontidão](http://127.0.0.1:8090/api/v2/ready). Reinicie a API após alterações do .env. Não remova volumes para resolver credenciais.
+- **Portas ocupadas** — configure POSTGRES_PORT no .env se 5432 estiver indisponível. Para 3000 ou 8090, confira `Get-NetTCPConnection -LocalPort 3000,8090` ou `lsof -iTCP:3000 -iTCP:8090`. Não encerre outros projetos sem verificar. A API continua em 8090. A porta 3000 aceita localhost e 127.0.0.1. Para a 3001, adicione `EIPET_LOCAL_ORIGINS=http://localhost:3001,http://127.0.0.1:3001` no .env da raiz, reinicie a API e use `pnpm --filter web dev --port 3001`. A lista aceita somente origens HTTP exatas desses dois hosts, com portas entre 1 e 65535. Para o E2E, defina EIPET_E2E_PORT=3001 no processo de teste.
+- **Versões divergentes** — confira `Get-Command pnpm.cmd,java,javac` ou `which pnpm java javac`. Reaplique os ajustes de sessão. Um JRE sozinho não compila o backend.
+- **Gravação indisponível** — use localhost ou 127.0.0.1, revise a permissão do site e do sistema e confira `ffmpeg -version` no terminal da API. O texto continua disponível sem microfone.
+- **Sem áudio de saída** — verifique Mudo, volume e as vozes instaladas. A política de reprodução do navegador pode recusar a leitura.
 
-```text
-pnpm db:up
-docker compose ps
-docker compose exec db pg_isready -U eipet -d eipet
-pnpm db:down
-```
-
-Aguarde o status `healthy`. O banco `eipet` usa o usuário `eipet` e a porta local 5432. O volume sobrevive a `db:down`. O Compose lê o arquivo .env da raiz. As propriedades Spring do perfil local estão preparadas para variáveis do processo, sem conexão ativa, driver ou migrações. Alterar a senha no arquivo não modifica um volume já inicializado.
-
-## Verificação na raiz
-
-| Comando                     | O que verifica                                                            |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `pnpm lint` / `pnpm format` | Biome, respectivamente verificar e aplicar formatação e correções seguras |
-| `pnpm typecheck`            | Tipos do Next e TypeScript sem emissão                                    |
-| `pnpm test`                 | Vitest, componentes e transições sem API                                  |
-| `pnpm test:api`             | JUnit com Spring e MockMvc sem serviços externos                          |
-| `pnpm build:api`            | Maven verify com testes e JAR executável                                  |
-| `pnpm build`                | Build de produção do painel                                               |
-| `pnpm contract`             | Validar OpenAPI e comparar respostas reais com os esquemas                |
-| `pnpm e2e`                  | Contrato e cenários de navegador com API local                            |
-
-Antes do primeiro E2E, instale o Chromium com `pnpm --filter web exec playwright install chromium`. Um Chromium compatível já instalado pode ser indicado pela variável `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. O Playwright inicia os serviços necessários e reaproveita instâncias locais nas portas esperadas. Para testar do zero, encerre-as antes. Em CI o teste usa o build de produção e não reaproveita servidores. A [automação](.github/workflows/ci.yml) verifica pushes da branch e PRs para main, sem deploy.
-
-## Solução de problemas
-
-- **API indisponível** — confira [a prontidão](http://127.0.0.1:8090/api/health), a saída de `pnpm api`, o modo offline e as portas 8090 e 3000. A porta alternativa do Next não está liberada no CORS local.
-- **Compilação Java falha** — confira `java -version`, `javac -version` e JAVA_HOME apontando para o JDK 21. Um JRE isolado não inclui o compilador.
-- **pnpm ausente ou versão incorreta** — confira `node -v` e `corepack pnpm --version`. Se a distribuição do Node não inclui Corepack, instale `npm install -g corepack@0.36.0` e execute `corepack enable` em uma instalação com permissão de escrita. No PowerShell, use os lançadores `.cmd` se houver bloqueio dos scripts `.ps1`.
-- **PostgreSQL indisponível** — confirme o Docker Desktop, a senha e a porta. Se 5432 estiver ocupada, ajuste `POSTGRES_PORT` no arquivo local. Consulte `docker compose logs db`.
-
-## Limites e decisões
-
-O mascote, a tela 480 × 320 e os indicadores são provisórios. Nenhuma entrada de áudio é capturada ou reproduzida. Não há IA externa, contas, memória persistente, Supabase, cobrança, firmware executável ou deploy. As portas são locais ao computador. Abra o simulador no mesmo computador dos serviços.
-
-Veja [produto](docs/product/visao.md), [fluxo e fronteiras](docs/architecture/fluxo.md), [ADR 001](docs/architecture/adr-001-fundacao.md), [hipóteses de hardware](docs/hardware/hipoteses.md) e [orientações de contribuição](AGENTS.md).
+Veja a [decisão de memória e custo](docs/architecture/adr-003-conversas.md) e o [roteiro de validação](docs/atualizacao.md). Leia [produto](docs/product/visao.md), [arquitetura](docs/architecture/fluxo.md), [ADR inicial](docs/architecture/adr-001-fundacao.md), [decisões da Etapa 02](docs/architecture/adr-002-voz-e-dados.md), [hardware](docs/hardware/hipoteses.md), [privacidade](docs/privacidade.md) e [integração e piloto](docs/piloto.md).

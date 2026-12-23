@@ -1,6 +1,7 @@
-import { useEffect, useReducer, useState } from "react";
-import { health, interact } from "./api";
+import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { ApiError, api, type Capabilities, operation, type Thread } from "./api";
 import { type Device, type Event, initial, labels, transition } from "./machine";
+import { browserSpeech, type Capture, capture } from "./voice";
 
 type Entry = { id: number; time: string; message: string };
 type Session = { device: Device; history: Entry[]; serial: number };
@@ -28,59 +29,173 @@ export function useSimulator() {
     serial: 0,
   });
   const [connected, setConnected] = useState<boolean | null>(null);
+
+  const [caps, setCaps] = useState<Capabilities>();
+  const [volume, setVolume] = useState(0.8);
+  const [muted, setMuted] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [thread, setThread] = useState<Thread>();
+  const [saving, setSaving] = useState<boolean>();
+  const recording = useRef<Capture | null>(null);
+  const send = useCallback((event: Event) => {
+    if (["restart", "offline", "simulate", "cancel"].includes(event.type)) {
+      recording.current?.cancel();
+      recording.current = null;
+    }
+    if (event.type === "restart") setThread(undefined);
+    dispatch(sendAction(event));
+  }, []);
   const offline = device.phase === "offline";
   const booting = device.phase === "booting";
-
+  const playback = device.phase === "speaking" || device.phase === "preparing";
+  const volumeRef = useRef(volume);
   useEffect(() => {
-    if (offline || booting) return;
+    volumeRef.current = volume;
+  }, [volume]);
+  useEffect(
+    () => () => {
+      recording.current?.cancel();
+    },
+    [],
+  );
+  // Nunca repita uma operação nem troque o destino de um áudio durante a captura.
+  const capsRef = useRef(false);
+  const busy = ["requesting", "recording", "transcribing", "thinking"].includes(device.phase);
+  useEffect(() => {
+    if (offline || booting) capsRef.current = false;
+    if (offline || booting || busy) return;
     const controller = new AbortController();
     async function check() {
-      const ok = await health(
-        AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]),
-      ).catch(() => false);
-      if (!controller.signal.aborted) setConnected(ok);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(4000)]);
+      try {
+        const [provider] = await Promise.all([
+          api("/capabilities", "Capabilities", { signal }),
+          api("/ready", "Health", { signal }),
+        ]);
+        if (!controller.signal.aborted) {
+          setConnected(true);
+          setCaps(provider);
+          capsRef.current = true;
+        }
+      } catch {
+        if (!controller.signal.aborted) setConnected(false);
+      }
     }
-    check();
-    const poll = setInterval(check, 10000);
+    if (!capsRef.current) void check();
+    const interval = setInterval(check, 10000);
     return () => {
       controller.abort();
-      clearInterval(poll);
+      clearInterval(interval);
     };
-  }, [offline, booting]);
+  }, [offline, booting, busy]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (device.phase === "booting")
-      timer = setTimeout(() => dispatch(sendAction({ type: "ready" })), 550);
-    if (device.phase === "speaking")
-      timer = setTimeout(() => dispatch(sendAction({ type: "finish" })), 1700);
-    if (device.phase === "thinking") {
-      // A chamada começa imediatamente. O tempo mínimo torna o estado visível mesmo em localhost.
-      const visible = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, 650);
-      });
-      const result = interact(
-        device.draft.trim(),
-        AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-      ).catch(() => null);
-      Promise.all([visible, result]).then(([, reply]) => {
-        if (signal.aborted) return;
-        setConnected(Boolean(reply));
-        dispatch(sendAction(reply ? { type: "received", reply } : { type: "failed" }));
-      });
+    if (!booting) return;
+    const timer = setTimeout(() => send({ type: "ready" }), 550);
+    return () => clearTimeout(timer);
+  }, [booting, send]);
+
+  const prepareTurn = useEffectEvent(() => {
+    const idea = thread?.idea;
+    const ephemeral = idea?.id === null;
+    const clip = (text: string) => Array.from(text).slice(0, 240).join("");
+    return JSON.stringify({
+      text: device.draft.trim(),
+      source: device.voice ? "voice" : "text",
+      ideaId: idea?.id ?? null,
+      version: idea?.version ?? 0,
+      temporary: ephemeral || saving !== true,
+      session: ephemeral
+        ? {
+            original: idea.original,
+            memory: idea.memory,
+            recent: thread?.items
+              .slice(-3)
+              .map((item) => ({ user: clip(item.text), assistant: clip(item.analysis.speech) })),
+          }
+        : null,
+    });
+  });
+
+  const provider = caps?.provider;
+  useEffect(() => {
+    if (device.phase !== "thinking" && device.phase !== "transcribing") return;
+    if (!provider) {
+      send({ type: "failed", message: "Verifique a conexão com a API." });
+      return;
     }
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(42000)]);
+    const body = device.audio ?? prepareTurn();
+    let timer: ReturnType<typeof setTimeout>;
+    const visible = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, 500);
+    });
+    Promise.all([visible, operation(provider, body, signal)])
+      .then(([, result]) => {
+        if (controller.signal.aborted) return;
+        setConnected(true);
+        setRefresh((n) => n + 1);
+        if (!("item" in result)) send({ type: "transcribed", text: result.value });
+        else {
+          const { item, idea } = result;
+          setThread((prev) => ({ idea, items: [...(prev?.items ?? []), item] }));
+          send({ type: "received", reply: item.analysis, metrics: item.metrics });
+        }
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        if (!(error instanceof ApiError)) setConnected(false);
+        setRefresh((n) => n + 1);
+        send({
+          type: "failed",
+          message:
+            error instanceof ApiError
+              ? error.message
+              : signal.aborted
+                ? "Tempo de resposta esgotado."
+                : undefined,
+        });
+      });
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [device]);
+  }, [device, provider, send]);
 
+  useEffect(() => {
+    if (playback && device.reply)
+      return browserSpeech.play(device.reply.speech, muted ? 0 : volumeRef.current, send);
+  }, [device.reply, playback, muted, send]);
+
+  function record() {
+    if (recording.current && device.phase === "recording") {
+      recording.current.stop();
+      return;
+    }
+    if (!provider || !["idle", "review", "listening", "error"].includes(device.phase)) return;
+    recording.current?.cancel();
+    send({ type: "record" });
+    recording.current = capture(send);
+  }
   return {
     device,
     history,
     connected: booting ? null : connected,
-    send: (event: Event) => dispatch(sendAction(event)),
+    caps,
+    send,
+    record,
+    volume,
+    setVolume,
+    muted,
+    setMuted,
+    refresh,
+    thread,
+    saving,
+    setSaving,
+    open(next?: Thread) {
+      send({ type: "restart" });
+      setThread(next);
+    },
   };
 }

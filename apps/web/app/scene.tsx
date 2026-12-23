@@ -73,10 +73,19 @@ function Face({ phase, curious }: { phase: Phase; curious: boolean }) {
       ) : smiling ? (
         <path d="M-10 0v-3h2v-2h2v2h2v3h-2v-2h-2v2zM4 0v-3h2v-2h2v2h2v3H8v-2H6v2z" />
       ) : (
-        <g className="eyes" transform={phase === "thinking" ? "translate(1 -2)" : undefined}>
+        <g
+          className="eyes"
+          transform={
+            ["thinking", "transcribing", "preparing"].includes(phase)
+              ? "translate(1 -2)"
+              : undefined
+          }
+        >
           <path d="M-9 -4h4v6h-4zM5 -4h4v6H5z" />
           <path fill="white" d="M-9 -4h2v2h-2zM5 -4h2v2H5z" />
-          {(curious || phase === "listening") && <path d="M-10 -8h5v1h-5zM5 -8h5v1H5z" />}
+          {(curious || ["listening", "recording", "requesting"].includes(phase)) && (
+            <path d="M-10 -8h5v1h-5zM5 -8h5v1H5z" />
+          )}
         </g>
       )}
       <path fill="#ff9d9b" d="M-13 2h5v2h-5zM8 2h5v2H8z" />
@@ -87,9 +96,9 @@ function Face({ phase, curious }: { phase: Phase; curious: boolean }) {
         </>
       ) : phase === "error" ? (
         <path d="M-3 5V3h1V2h4v1h1v2H1V4h-2v1z" />
-      ) : phase === "thinking" || sleeping ? (
+      ) : ["thinking", "transcribing", "preparing"].includes(phase) || sleeping ? (
         <path d="M-2 3h4v1h-4z" />
-      ) : phase === "listening" ? (
+      ) : ["listening", "recording", "requesting"].includes(phase) ? (
         <path d="M-2 2h4v4h-4z" />
       ) : (
         <path d="M-4 2h1v1h2V1h2v2h2V2h1v2H3v1H1V4h-2v1h-2V4h-1z" />
@@ -134,31 +143,34 @@ export function Scene({ device }: { device: Device }) {
     <svg
       className="scene"
       aria-hidden="true"
-      viewBox="0 0 120 80"
+      viewBox="0 0 120 90"
       shapeRendering="crispEdges"
       preserveAspectRatio="none"
     >
-      <Landscape />
-      <path fill="#549875" opacity=".55" d="M38 65h4v-1h9v-1h18v1h9v1h4v2h-6v1H44v-1h-6z" />
-      <Mascot device={device} />
-      <g fill="#fffedf" className="glints">
-        <path d="M29 19h1v3h2v1h-2v3h-1v-3h-2v-1h2zM87 45h1v2h2v1h-2v2h-1v-2h-2v-1h2zM23 44h2v2h-2zM78 14h2v2h-2z" />
+      <g transform="translate(0 10)">
+        <rect width="120" height="11" y="-10" fill="#aaa7fa" />
+        <Landscape />
+        <path fill="#549875" opacity=".55" d="M38 65h4v-1h9v-1h18v1h9v1h4v2h-6v1H44v-1h-6z" />
+        <Mascot device={device} />
+        <g fill="#fffedf" className="glints">
+          <path d="M29 19h1v3h2v1h-2v3h-1v-3h-2v-1h2zM87 45h1v2h2v1h-2v2h-1v-2h-2v-1h2zM23 44h2v2h-2zM78 14h2v2h-2z" />
+        </g>
+        {["listening", "recording", "requesting"].includes(phase) && (
+          <path
+            stroke={ink}
+            fill="none"
+            d="M33 32v10m-3-8v6m-3-4v2M87 32v10m3-8v6m3-4v2"
+            strokeWidth="1.5"
+          />
+        )}
+        {(["thinking", "transcribing", "preparing"].includes(phase) || phase === "booting") && (
+          <path fill={ink} d="M83 24h3v3h-3zM88 24h3v3h-3zM93 24h3v3h-3z" />
+        )}
+        {phase === "speaking" && device.reply?.reaction === "sparkle" && (
+          <path fill="#fff670" stroke={ink} d="M90 13l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
+        )}
+        {phase === "error" && <path fill="#ae2344" d="M86 16h4v10h-4zM86 28h4v4h-4z" />}
       </g>
-      {phase === "listening" && (
-        <path
-          stroke={ink}
-          fill="none"
-          d="M33 32v10m-3-8v6m-3-4v2M87 32v10m3-8v6m3-4v2"
-          strokeWidth="1.5"
-        />
-      )}
-      {(phase === "thinking" || phase === "booting") && (
-        <path fill={ink} d="M83 24h3v3h-3zM88 24h3v3h-3zM93 24h3v3h-3z" />
-      )}
-      {phase === "speaking" && device.reply?.reaction === "sparkle" && (
-        <path fill="#fff670" stroke={ink} d="M90 13l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" />
-      )}
-      {phase === "error" && <path fill="#ae2344" d="M86 16h4v10h-4zM86 28h4v4h-4z" />}
     </svg>
   );
 }

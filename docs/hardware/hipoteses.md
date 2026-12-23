@@ -1,13 +1,17 @@
-# Hipóteses de hardware
+# Evidências de hardware
 
-## Confirmado no escopo
+## Informações do anúncio fornecidas pelo proprietário
 
-O alvo de projeto é um assistente de mesa da família ESP32-S3. Esta etapa valida o comportamento no navegador. Não há placa ou periférico homologado.
+A compra corresponde ao [anúncio AliExpress](https://pt.aliexpress.com/item/1005012626170822.html) de uma ESP32-S3 com tela IPS touch de 2,8 polegadas, resolução nativa anunciada de 240 × 320 e variante With Speaker. Esses dados descrevem a oferta comercial.
 
-## Provável
+## Família candidata
 
-Tela sensível ao toque de aproximadamente 3,5 polegadas, Wi-Fi, microfone e saída de áudio fazem parte da proposta. O simulador adota 480 × 320 (3:2) como hipótese ajustável em `viewport` de `apps/web/app/page.tsx`. Ícones de bateria e sinal são ilustrativos.
+A referência [LCDWIKI 2.8inch ESP32-S3 Display](https://www.lcdwiki.com/2.8inch_ESP32-S3_Display) corresponde à hipótese ES3C28P. A descrição da família sugere a mesma classe de MCU e diagonal. A associação exata ao produto entregue, à variante de áudio e à revisão ainda é incerta. Não transferir esquemas, tabelas de pinos, capacidade de memória ou drivers da família para o projeto sem comparação física.
 
-## Pendente de validação
+## Verificado
 
-Obter fabricante, SKU, revisão, esquema e documentação oficial. Confirmar resolução, orientação, controlador e interface de tela e toque, pinagem e conflitos, memória disponível, alimentação, circuitos de áudio, conectividade e método de gravação. Registrar a fonte e o resultado em bancada antes de escolher drivers ou mudar o status de uma hipótese.
+Nenhuma característica elétrica ou funcional foi homologada em bancada. O que se validou no navegador foi o perfil lógico em paisagem, 320 × 240, proporção 4:3. A constante viewport em apps/web/app/page.tsx controla a proporção e o desenho SVG usa coordenadas independentes. A escala 1:1 limita a tela a 320 pixels CSS quando há espaço. Os ícones de sinal e bateria são ilustrações.
+
+## Antes do firmware
+
+Registrar fotos, marcação da placa, SKU, revisão e esquema correspondente. Confirmar dimensões e rotação reais, controlador e interface do display e toque, alimentação, memória, microfone, codec, amplificador, saída de áudio, pinagem compartilhada e método de gravação. Registrar fonte e teste de cada afirmação antes de selecionar drivers.

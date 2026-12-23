@@ -14,19 +14,22 @@ import {
   RotateCcw,
   SendHorizontal,
   Settings2,
+  Square,
   Sun,
   Trash2,
+  Volume2,
   Waves,
   Wifi,
   WifiOff,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { Conversation, money, Saved } from "./history";
 import { type Device, labels } from "./machine";
 import { Scene } from "./scene";
 import { useSimulator } from "./use-simulator";
 
-// Hipótese de bancada configurável, não é uma especificação da placa.
-const viewport = { width: 480, height: 320 };
+// Perfil lógico em paisagem. Ainda não homologado em bancada.
+const viewport = { width: 320, height: 240 };
 
 function Brand() {
   return (
@@ -78,16 +81,37 @@ function Screen({ device }: { device: Device }) {
   );
 }
 export default function Panel() {
-  const { device, history, connected, send } = useSimulator();
+  const {
+    device,
+    history,
+    connected,
+    send,
+    caps,
+    record,
+    volume,
+    setVolume,
+    muted,
+    setMuted,
+    refresh,
+    thread,
+    saving,
+    setSaving,
+    open,
+  } = useSimulator();
   const { phase, draft, reply, error } = device;
   const input = useRef<HTMLTextAreaElement>(null);
   const [dark, setDark] = useState<boolean>();
   const [reduced, setReduced] = useState(false);
+  const [actual, setActual] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [cleared, setCleared] = useState(0);
   const offline = phase === "offline";
-  const listening = phase === "listening";
-  const locked = offline || phase === "booting" || phase === "thinking" || phase === "speaking";
+  const listening = phase === "listening" || phase === "review";
+  const archived = thread?.idea.stage === "archived";
+  const locked = !["listening", "review", "idle", "error"].includes(phase);
+  const playing = phase === "preparing" || phase === "speaking";
+  const active = locked && !offline && phase !== "booting";
+  const recording = phase === "recording";
   const events = history.filter((entry) => entry.id > cleared);
   const connection = offline
     ? "Offline simulado"
@@ -140,14 +164,26 @@ export default function Panel() {
       </header>
       <main className="wrap">
         <div className="heading">
-          <h1>Simulador</h1>
-          <button type="button" className="restart" onClick={() => send({ type: "restart" })}>
-            <RotateCcw />
-            Reiniciar
-          </button>
+          <div>
+            <h1>Avaliador de ideias</h1>
+            <span className="provider">
+              {caps
+                ? `${caps.external ? "OpenAI" : "Simulado"} · ${caps.evaluation} / ${caps.transcription}`
+                : "Conectando ao provedor…"}
+            </span>
+          </div>
+          <div>
+            <a className="jump" href="#biblioteca">
+              Ideias salvas
+            </a>
+            <button type="button" className="restart" onClick={() => send({ type: "restart" })}>
+              <RotateCcw />
+              Reiniciar
+            </button>
+          </div>
         </div>
         <div className="workspace" data-expanded={expanded}>
-          <section className="stage" aria-label="Dispositivo simulado">
+          <section className="stage" data-actual={actual} aria-label="Dispositivo simulado">
             <div className="stageTop">
               <span>
                 <Cpu />
@@ -155,15 +191,37 @@ export default function Panel() {
               </span>
               <button
                 type="button"
+                className="icon scale"
+                aria-pressed={actual}
+                aria-label="Escala 1:1"
+                onClick={() => setActual(!actual)}
+              >
+                1:1
+              </button>
+              <button
+                type="button"
                 className="icon"
                 aria-label={expanded ? "Restaurar tamanho" : "Ampliar dispositivo"}
                 aria-pressed={expanded}
-                onClick={() => setExpanded(!expanded)}
+                onClick={() => {
+                  setActual(false);
+                  setExpanded(!expanded);
+                }}
               >
                 {expanded ? <Minimize /> : <Maximize />}
               </button>
             </div>
             <Screen device={device} />
+            <div className="ideaTools">
+              <button type="button" disabled={locked} onClick={() => open()}>
+                ＋ Nova ideia
+              </button>
+              {thread && !archived && (
+                <button type="button" disabled={locked} onClick={() => input.current?.focus()}>
+                  Continuar
+                </button>
+              )}
+            </div>
             <span className="resolution">
               {viewport.width} × {viewport.height} px · provisório
             </span>
@@ -172,18 +230,42 @@ export default function Panel() {
             <section className="card interaction">
               <h2>
                 <AudioLines />
-                Interação
+                {thread?.idea.title ?? "Sua ideia"}
               </h2>
-              <label htmlFor="phrase">Transcrição simulada</label>
+              {thread && (
+                <p className="contextLine">
+                  {archived
+                    ? "Arquivada · Reative na biblioteca"
+                    : thread.idea.id === null || saving === false
+                      ? "Conversa temporária · Só nesta aba"
+                      : `Em conversa · ${thread.items.length} ${thread.items.length === 1 ? "interação" : "interações"}`}
+                </p>
+              )}
+              {caps?.external && (
+                <p className="notice">
+                  A OpenAI processará o áudio ao parar e o texto e o contexto ao avaliar. Reservas
+                  máximas de {money(caps.transcriptionReserve)} e {money(caps.evaluationReserve)},
+                  respectivamente.
+                </p>
+              )}
+              <label htmlFor="phrase">
+                {phase === "review" ? "Revise a transcrição antes de enviar" : "Texto da ideia"}
+              </label>
               <div className="field">
                 <textarea
                   ref={input}
                   id="phrase"
                   rows={3}
-                  disabled={locked}
+                  disabled={locked || archived}
                   value={draft}
                   onChange={(e) => send({ type: "edit", text: e.target.value })}
-                  placeholder={listening ? "Estou ouvindo…" : "Digite uma frase para o EiPet…"}
+                  placeholder={
+                    thread
+                      ? "Responda ou explore outra possibilidade…"
+                      : listening
+                        ? "Conte sua ideia…"
+                        : "Que problema você quer resolver?"
+                  }
                   onKeyDown={(event) => {
                     if (
                       event.key === "Enter" &&
@@ -195,25 +277,64 @@ export default function Panel() {
                     }
                   }}
                 />
-                <span>{Array.from(draft).length}/280</span>
+                <span>{Array.from(draft).length}/1000</span>
               </div>
-              <button
-                className="primary"
-                type="button"
-                onClick={talk}
-                disabled={locked || (listening && !draft.trim())}
-              >
-                {listening ? <SendHorizontal /> : <Mic />}
-                {listening ? "Enviar" : locked ? labels[phase] : "Falar"}
-              </button>
+              <div className="actions">
+                {active ? (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => send({ type: playing ? "finish" : "cancel" })}
+                  >
+                    {playing ? "Interromper fala" : "Cancelar"}
+                  </button>
+                ) : (
+                  <button
+                    className="primary"
+                    type="button"
+                    onClick={talk}
+                    disabled={locked || archived || !caps || (listening && !draft.trim())}
+                  >
+                    <SendHorizontal />
+                    {listening ? "Avaliar" : locked ? labels[phase] : "Escrever"}
+                  </button>
+                )}
+                {(!active || recording) && (
+                  <button
+                    type="button"
+                    className={recording ? "restart recording" : "restart"}
+                    disabled={!caps || archived || offline || phase === "booting"}
+                    onClick={record}
+                  >
+                    {recording ? <Square /> : <Mic />}
+                    {recording ? "Parar" : "Gravar"}
+                  </button>
+                )}
+              </div>
+              {recording && (
+                <p role="alert" className="failure">
+                  Microfone ativo · até 30 s
+                </p>
+              )}
+              {thread && (
+                <p>
+                  <a href="#conversa" className="jump">
+                    Ver conversa e análise ↓
+                  </a>
+                </p>
+              )}
+              {device.notice && <p>{device.notice}</p>}
+              {phase === "review" && caps?.provider === "simulated" && (
+                <p>Transcrição de exemplo. Edite o texto para usar sua ideia.</p>
+              )}
               <div aria-live="polite">
                 {error ? (
                   <p className="failure">{error}</p>
                 ) : offline ? (
                   <p>Desative o modo offline para falar.</p>
                 ) : reply ? (
-                  <p className="answer">
-                    <strong>{reply.title}</strong> <span>{reply.speech}</span>
+                  <p className="answer" key={thread?.items.at(-1)?.id}>
+                    <strong>EiPet</strong> <span>{reply.speech}</span>
                   </p>
                 ) : null}
               </div>
@@ -223,6 +344,22 @@ export default function Panel() {
                 <Settings2 />
                 Controles
               </h2>
+              <div className="setting">
+                <Volume2 />
+                Voz sintetizada
+                <input
+                  type="range"
+                  aria-label="Volume"
+                  min="0"
+                  max="1"
+                  step="0.1"
+                  value={volume}
+                  disabled={muted}
+                  onChange={(e) => setVolume(Number(e.target.value))}
+                />
+                <Switch label="Silenciar" active={muted} change={() => setMuted(!muted)} />
+                <span className="muteLabel">Mudo</span>
+              </div>
               <div className="setting">
                 <WifiOff />
                 Modo offline
@@ -254,6 +391,17 @@ export default function Panel() {
             </section>
           </aside>
         </div>
+        {thread && <Conversation thread={thread} />}
+        <Saved
+          processing={phase === "thinking" || phase === "transcribing"}
+          refresh={refresh}
+          offline={offline}
+          active={thread}
+          select={open}
+          enabled={saving}
+          enable={setSaving}
+          locked={locked}
+        />
         <section className="card history">
           <div className="row">
             <h2>
