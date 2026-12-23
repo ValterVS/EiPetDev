@@ -1064,3 +1064,22 @@ time {
 #conversa {
   scroll-margin-top: 20px;
 }
+.consumption {
+  font-size: 14px;
+  line-height: 1.55;
+  margin-block: 16px;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+.consumption summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 750;
+}
+.consumption p {
+  margin-top: 7px;
+}
+.consumption [role="alert"] {
+  color: var(--danger);
+  font-weight: 750;
+}

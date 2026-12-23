@@ -244,7 +244,7 @@ export default function Panel() {
               {caps?.external && (
                 <p className="notice">
                   A OpenAI processará o áudio ao parar e o texto e o contexto ao avaliar. Reservas
-                  de {money(caps.transcriptionReserve)} e {money(caps.evaluationReserve)},
+                  máximas de {money(caps.transcriptionReserve)} e {money(caps.evaluationReserve)},
                   respectivamente.
                 </p>
               )}
@@ -393,6 +393,7 @@ export default function Panel() {
         </div>
         {thread && <Conversation thread={thread} />}
         <Saved
+          processing={phase === "thinking" || phase === "transcribing"}
           refresh={refresh}
           offline={offline}
           active={thread}

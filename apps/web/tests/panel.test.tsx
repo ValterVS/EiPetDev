@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { Consumption } from "../app/history";
 import Panel from "../app/page";
 
 const fetchMock = vi.fn();
@@ -66,6 +67,18 @@ const turn = {
     metrics: reply.metrics,
   },
 };
+const accounting = {
+  limitMicroUsd: 0,
+  availableMicroUsd: 0,
+  committedMicroUsd: 0,
+  completedMicroUsd: 0,
+  reservedMicroUsd: 0,
+  uncertainMicroUsd: 0,
+  evaluationCap: 0,
+  transcriptionCap: 0,
+  groups: [],
+  operations: [],
+};
 const speak = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
@@ -94,6 +107,7 @@ beforeEach(() => {
         });
       if (path === "settings") return Response.json({ historyEnabled: true });
       if (path === "ideas") return Response.json([]);
+      if (path === "accounting") return Response.json(accounting);
       if (path === "usage")
         return Response.json({ limitMicroUsd: 0, uncertainMicroUsd: 0, committedMicroUsd: 0 });
       return Response.json({ status: "UP" });
@@ -225,4 +239,18 @@ it("pesquisa e filtra a biblioteca", async () => {
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
   await advance(10);
   expect(fetchMock.mock.calls.some(([url]) => url.includes("q=jardim&stage=archived"))).toBe(true);
+});
+it.each([50, 80, 100])("alerta ao atingir %i por cento do orçamento", async (percent) => {
+  await advance(600);
+  render(
+    <Consumption
+      data={{
+        ...accounting,
+        limitMicroUsd: 1000000,
+        committedMicroUsd: percent * 10000,
+        availableMicroUsd: 1000000 - percent * 10000,
+      }}
+    />,
+  );
+  expect(screen.getByRole("alert").textContent).toContain(`${percent}%`);
 });

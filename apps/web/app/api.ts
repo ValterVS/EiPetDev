@@ -59,7 +59,26 @@ export type Capabilities = {
   transcriptionReserve: number;
   serverSpeech: false;
 };
+export type Accounting = {
+  limitMicroUsd: number;
+  availableMicroUsd: number;
+  committedMicroUsd: number;
+  reservedMicroUsd: number;
+  uncertainMicroUsd: number;
+  completedMicroUsd: number;
+  evaluationCap: number;
+  transcriptionCap: number;
+  groups: {
+    provider: string;
+    model: string;
+    capability: string;
+    committed: number;
+    inputs: number | null;
+    outputs: number | null;
+  }[];
+};
 type Responses = {
+  Accounting: Accounting;
   Capabilities: Capabilities;
   Settings: { historyEnabled: boolean };
   Usage: { limitMicroUsd: number; committedMicroUsd: number; uncertainMicroUsd: number };
@@ -88,7 +107,7 @@ export async function api<K extends keyof Responses>(
   key: K,
   opts: RequestInit = {},
 ): Promise<Responses[K]> {
-  const modern = path.startsWith("/ideas") || path === "/turns";
+  const modern = path.startsWith("/ideas") || path === "/turns" || path === "/accounting";
   const response = await fetch(base + (modern ? "/v3" : "/v2") + path, {
     cache: "no-store",
     ...opts,

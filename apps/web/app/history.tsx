@@ -1,6 +1,6 @@
 import { BookOpen, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Reply } from "./api";
+import type { Accounting, Reply } from "./api";
 import { api, type Idea, type Metrics, type Stage, type Thread } from "./api";
 
 export function money(micro: number) {
@@ -110,16 +110,74 @@ export function Conversation({ thread }: { thread: Thread }) {
   );
 }
 
+export function Consumption({ data, thread }: { data: Accounting; thread?: Thread }) {
+  const { limitMicroUsd: limit, committedMicroUsd: used } = data;
+  const alert = [100, 80, 50].find((n) => limit > 0 && 100 * used >= limit * n);
+  const items = thread?.items ?? [];
+  const tokens = (field: "inputTokens" | "outputTokens") =>
+    items.some((i) => i.metrics[field] !== null)
+      ? items.reduce((sum, i) => sum + (i.metrics[field] ?? 0), 0)
+      : "—";
+  return (
+    <div className="consumption">
+      {alert && <p role="alert">O comprometimento atingiu {alert}% do orçamento.</p>}
+      <details open={limit > 0}>
+        <summary>
+          Consumo local ·{" "}
+          {limit
+            ? `Saldo ${money(data.availableMicroUsd)} de ${money(limit)}`
+            : "Simulação · pagamentos desativados"}
+        </summary>
+        <p>
+          Comprometido {money(used)} · Concluído {money(data.completedMicroUsd)} · Em reserva{" "}
+          {money(data.reservedMicroUsd)} · Incerto {money(data.uncertainMicroUsd)}
+        </p>
+        <p>
+          Tetos por operação · Avaliação {money(data.evaluationCap)} · Transcrição{" "}
+          {money(data.transcriptionCap)}
+        </p>
+        {thread && (
+          <p>
+            Ideia ativa · Avaliações{" "}
+            {money(items.reduce((sum, i) => sum + i.metrics.costMicroUsd, 0))} ·{" "}
+            {tokens("inputTokens")} tokens de entrada / {tokens("outputTokens")} de saída
+          </p>
+        )}
+        {data.groups.map((g) => (
+          <p key={JSON.stringify([g.provider, g.model, g.capability])}>
+            {g.provider} · {g.model} · {g.capability === "evaluation" ? "Avaliação" : "Transcrição"}{" "}
+            · {money(g.committed)} · {g.inputs ?? "—"} tokens de entrada / {g.outputs ?? "—"} de
+            saída
+          </p>
+        ))}
+        <p>
+          Estimativas locais e tokens informados pelo provedor. Reservas incluem margens de
+          segurança. Cobrança externa sem verificação.
+        </p>
+      </details>
+    </div>
+  );
+}
 type LibraryProps = {
   refresh: number;
   offline: boolean;
   locked: boolean;
+  processing: boolean;
   active?: Thread;
   select: (next?: Thread) => void;
   enabled?: boolean;
   enable: (value: boolean) => void;
 };
-export function Saved({ refresh, offline, locked, active, select, enabled, enable }: LibraryProps) {
+export function Saved({
+  refresh,
+  offline,
+  locked,
+  processing,
+  active,
+  select,
+  enabled,
+  enable,
+}: LibraryProps) {
   const [page, setPage] = useState(0);
   const [query, search] = useState("");
   const [stage, filter] = useState("");
@@ -128,7 +186,7 @@ export function Saved({ refresh, offline, locked, active, select, enabled, enabl
   const [editing, edit] = useState<Idea>();
   const [failure, fail] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [spent, setSpent] = useState("");
+  const [spent, setSpent] = useState<Accounting>();
   const historyPath = `/ideas?page=${page}&q=${encodeURIComponent(query)}&stage=${stage}`;
   useEffect(() => {
     if (offline) return;
@@ -140,24 +198,35 @@ export function Saved({ refresh, offline, locked, active, select, enabled, enabl
         const [prefs, list, usage] = await Promise.all([
           api("/settings", "Settings", { signal }),
           api(historyPath, "Library", { signal }),
-          api("/usage", "Usage", { signal }),
+          api("/accounting", "Accounting", { signal }),
         ]);
         if (controller.signal.aborted) return;
         fail(false);
         enable(prefs.historyEnabled);
         setItems(list);
-        setSpent(
-          usage.limitMicroUsd
-            ? `Comprometido: ${money(usage.committedMicroUsd)} de ${money(usage.limitMicroUsd)} · Em aberto: ${money(usage.uncertainMicroUsd)}`
-            : "",
-        );
+        setSpent(usage);
       } catch {
         if (!controller.signal.aborted) fail(true);
       }
     }
     void load();
-    return () => controller.abort();
-  }, [historyPath, refresh, revision, offline, enable]);
+    const timer = processing
+      ? setInterval(async () => {
+          try {
+            const data = await api("/accounting", "Accounting", {
+              signal: AbortSignal.any([controller.signal, AbortSignal.timeout(2500)]),
+            });
+            if (!controller.signal.aborted) setSpent(data);
+          } catch {
+            if (!controller.signal.aborted) setSpent(undefined);
+          }
+        }, 3000)
+      : undefined;
+    return () => {
+      clearInterval(timer);
+      controller.abort();
+    };
+  }, [historyPath, refresh, revision, offline, enable, processing]);
   async function update(action: () => Promise<unknown>) {
     setBusy(true);
     try {
@@ -236,7 +305,7 @@ export function Saved({ refresh, offline, locked, active, select, enabled, enabl
           recarregar, ela será descartada.
         </p>
       )}
-      {spent && <p>{spent}</p>}
+      {spent && <Consumption data={spent} thread={active} />}
       {failure && (
         <p role="alert" className="failure">
           Falha ao acessar histórico.{" "}
