@@ -21,3 +21,13 @@ O backend aceita até 4 MiB e de 0,1 a 30 s decodificados. Confere cabeçalho e 
 A leitura da fala usa a síntese do navegador e prioriza uma voz local pt-BR. O sistema pode escolher outra voz ou processar o texto remotamente. Marque Mudo antes de enviar se não quiser usar síntese. O adaptador OpenAI pede store=false na avaliação. Isso não substitui os termos e políticas de retenção do provedor. Não envie dados sensíveis no piloto.
 
 A chave do piloto deve existir apenas no processo da API. Não a coloque na raiz, no frontend, em NEXT_PUBLIC_*, em prints, em logs ou no firmware.
+
+## Conversas na Etapa 02.1
+
+A migração V2 cria ideas e vincula as interações. O servidor guarda título, descrição original, resumo derivado em dez campos, etapa, versão e datas. Com histórico ativo, só uma avaliação válida e ainda atual altera o resumo e as mensagens. Uma alteração da preferência durante o processamento impede a gravação. A ordem é a das transações confirmadas no servidor. Desativar depois da conclusão não remove uma gravação anterior.
+
+Desativar mantém as ideias antigas consultáveis. Você ainda pode editar seus títulos e etapas ou excluí-las explicitamente. A primeira continuação com a gravação desligada cria uma cópia temporária na memória da página. Cada envio dessa cópia inclui a descrição, o resumo e no máximo três trocas abreviadas. O servidor nunca grava conteúdo recebido como sessão temporária, mesmo se o histórico for reativado. Trocar de ideia, reiniciar o simulador ou recarregar descarta a cópia. O painel não usa armazenamento do navegador para conversas. Reabra a ideia salva ou inicie outra para voltar a gravar.
+
+A exclusão de uma ideia remove resumo e interações em cascata. A contabilidade permanece independente e pode incluir a categoria do erro, status HTTP, código de uma lista permitida e identificador técnico do provedor. Nenhuma reserva é liberada pela exclusão. Revise também cópias e backups que você criou. A busca é uma consulta GET local. Evite expor a URL ou ativar logs de acesso com parâmetros.
+
+O modo OpenAI envia contexto limitado inclusive quando o armazenamento local está desligado. Alterar a preferência ou excluir dados locais não revoga uma transmissão já feita.

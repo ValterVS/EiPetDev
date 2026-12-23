@@ -1,6 +1,8 @@
 # EiPetDev
 
-**Etapa 02 — Avaliador de Ideias.** Descreva uma proposta, revise a transcrição se usar voz e receba uma análise com pontos fortes, riscos, hipóteses, um próximo passo e uma fala curta. O mascote continua provisório. A tela lógica é 320 × 240 em paisagem e o botão 1:1 permite conferir o tamanho real em pixels CSS quando há espaço.
+**Etapa 02.1 — Conversas por ideia.** Apresente uma proposta, responda à pergunta do EiPet e explore alternativas na mesma conversa. A biblioteca permite buscar, renomear, arquivar e retomar ideias. Cada troca separa a fala adaptável da análise. O mascote é provisório. A escala 1:1 mostra 320 × 240 pixels CSS quando há espaço.
+
+**Já tem o clone Windows do piloto?** Siga primeiro o [roteiro para preservar a alteração de CORS, o banco e as reservas](docs/atualizacao.md).
 
 O padrão é **simulado**, sem credenciais nem acesso a serviços de IA. A análise segue regras locais e a transcrição simulada retorna sempre uma frase de exemplo editável. O aplicativo local de usuário único salva texto e análises por padrão em PostgreSQL. Não há login, deploy ou firmware executável.
 
@@ -8,7 +10,7 @@ O padrão é **simulado**, sem credenciais nem acesso a serviços de IA. A anál
 
 - Git, Docker Desktop com Compose v2 e containers Linux, navegador moderno e FFmpeg no PATH (com decodificação de Opus e AAC, e libopus para testes).
 - Node.js 24.22.3 de referência, Corepack 0.36.0, pnpm 10.32.1, JDK 21. O Node 24.19.0 também atende ao intervalo do projeto. Use o Wrapper Maven 3.9.11 incluído. Não é necessário substituir npm, pnpm 11 ou JDK 25 de outros projetos.
-- PostgreSQL 17.9 Alpine pelo Compose. O fluxo v2 requer banco. Com dependências e imagem já baixadas, o modo simulado funciona sem internet. A voz nativa pode depender do sistema e de rede. Se quiser operação estritamente local, marque Mudo.
+- PostgreSQL 17.9 Alpine pelo Compose. O fluxo v2/v3 requer banco. Com dependências e imagem já baixadas, o modo simulado funciona sem internet. A voz nativa pode depender do sistema e de rede. Se quiser operação estritamente local, marque Mudo.
 
 ## Windows e PowerShell
 
@@ -85,18 +87,18 @@ No segundo terminal, na raiz, use `nvm use 24.22.3` e `pnpm dev`.
 
 Abra [o painel local](http://127.0.0.1:3000). Confirme **API conectada** e **Simulado**. Digite “Um lembrete para regar minhas plantas” e pressione Enter ou Avaliar. Shift+Enter insere nova linha. Para testar voz, use Gravar, autorize o microfone, fale e pressione Parar. Revise o texto antes de avaliar. A leitura sintetizada pode ser interrompida.
 
-Recarregue para conferir as ideias salvas. Desmarque a opção de histórico para impedir novas gravações textuais. A exclusão total exige confirmação. Histórico de eventos é um registro temporário de estados na aba. Para encerrar, use Ctrl+C nos terminais e `pnpm db:down` sem remover volumes.
+Responda no mesmo campo para desenvolver a ideia. Use **Nova ideia** para trocar de assunto e **Ideias salvas** para retomar uma conversa. Em **Ver conversa e análise**, abra o resumo evolutivo ou a análise de qualquer interação. Recarregue para conferir as ideias salvas. Desmarque a opção de histórico para impedir novas gravações textuais. A exclusão total exige confirmação. Histórico de eventos é um registro temporário de estados na aba. Para encerrar, use Ctrl+C nos terminais e `pnpm db:down` sem remover volumes.
 
 ## Arquitetura e API
 
-| Caminho            | Responsabilidade                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
-| apps/web           | Next.js 16.5.3, React 19.3.1, TypeScript 5.9.3 estrito, MediaRecorder e síntese nativa                                                |
-| services/api       | Spring Boot 3.5.16, JDBC, Flyway, SDK oficial OpenAI Java 5.10.0 e simulação determinística                                           |
-| packages/contracts | [OpenAPI v1](packages/contracts/openapi.v1.json) preservado e [OpenAPI v2](packages/contracts/openapi.v2.json) com esquemas validados |
-| firmware/device    | [Fronteira do futuro firmware](firmware/device/README.md)                                                                             |
+| Caminho            | Responsabilidade                                                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| apps/web           | Next.js 16.5.3, React 19.3.1, TypeScript 5.9.3 estrito, MediaRecorder e síntese nativa                                                                            |
+| services/api       | Spring Boot 3.5.16, JDBC, Flyway, SDK oficial OpenAI Java 5.10.0 e simulação determinística                                                                       |
+| packages/contracts | [OpenAPI v1](packages/contracts/openapi.v1.json) preservado e [OpenAPI v2](packages/contracts/openapi.v2.json) e [OpenAPI v3](packages/contracts/openapi.v3.json) |
+| firmware/device    | [Fronteira do futuro firmware](firmware/device/README.md)                                                                                                         |
 
-A API escuta em 127.0.0.1:8090. Use `GET /api/health` para saúde e `GET /api/v2/ready` para a conexão com o banco. A rota antiga `POST /api/v1/interactions` aceita até 280 caracteres e continua simulada, sem histórico. O painel novo usa as [rotas v2](docs/architecture/fluxo.md). O Compose e o lançador da API leem .env da raiz. Variáveis do processo têm precedência. Nunca coloque credenciais no painel.
+A API escuta em 127.0.0.1:8090. Use `GET /api/health` para saúde e `GET /api/v2/ready` para a conexão com o banco. A rota antiga `POST /api/v1/interactions` aceita até 280 caracteres e continua simulada, sem histórico. O painel usa as [rotas v2 e v3](docs/architecture/fluxo.md). O Compose e o lançador da API leem .env da raiz. Variáveis do processo têm precedência. Nunca coloque credenciais no painel.
 
 ## Testes na raiz
 
@@ -114,9 +116,9 @@ Antes do E2E, execute `pnpm --filter web exec playwright install chromium`. Se j
 ## Problemas frequentes
 
 - **API indisponível** — verifique `docker compose ps`, a senha original do volume e [a prontidão](http://127.0.0.1:8090/api/v2/ready). Reinicie a API após alterações do .env. Não remova volumes para resolver credenciais.
-- **Portas ocupadas** — configure POSTGRES_PORT no .env se 5432 estiver indisponível. Para 3000 ou 8090, confira `Get-NetTCPConnection -LocalPort 3000,8090` ou `lsof -iTCP:3000 -iTCP:8090`. Não encerre outros projetos sem verificar. CORS local e contrato esperam as portas documentadas.
+- **Portas ocupadas** — configure POSTGRES_PORT no .env se 5432 estiver indisponível. Para 3000 ou 8090, confira `Get-NetTCPConnection -LocalPort 3000,8090` ou `lsof -iTCP:3000 -iTCP:8090`. Não encerre outros projetos sem verificar. A API continua em 8090. A porta 3000 aceita localhost e 127.0.0.1. Para a 3001, adicione `EIPET_LOCAL_ORIGINS=http://localhost:3001,http://127.0.0.1:3001` no .env da raiz, reinicie a API e use `pnpm --filter web dev --port 3001`. A lista aceita somente origens HTTP exatas desses dois hosts, com portas entre 1 e 65535. Para o E2E, defina EIPET_E2E_PORT=3001 no processo de teste.
 - **Versões divergentes** — confira `Get-Command pnpm.cmd,java,javac` ou `which pnpm java javac`. Reaplique os ajustes de sessão. Um JRE sozinho não compila o backend.
 - **Gravação indisponível** — use localhost ou 127.0.0.1, revise a permissão do site e do sistema e confira `ffmpeg -version` no terminal da API. O texto continua disponível sem microfone.
 - **Sem áudio de saída** — verifique Mudo, volume e as vozes instaladas. A política de reprodução do navegador pode recusar a leitura.
 
-Leia [produto](docs/product/visao.md), [arquitetura](docs/architecture/fluxo.md), [ADR inicial](docs/architecture/adr-001-fundacao.md), [decisões da Etapa 02](docs/architecture/adr-002-voz-e-dados.md), [hardware](docs/hardware/hipoteses.md), [privacidade](docs/privacidade.md) e [integração e piloto](docs/piloto.md).
+Veja a [decisão de memória e custo](docs/architecture/adr-003-conversas.md) e o [roteiro de validação](docs/atualizacao.md). Leia [produto](docs/product/visao.md), [arquitetura](docs/architecture/fluxo.md), [ADR inicial](docs/architecture/adr-001-fundacao.md), [decisões da Etapa 02](docs/architecture/adr-002-voz-e-dados.md), [hardware](docs/hardware/hipoteses.md), [privacidade](docs/privacidade.md) e [integração e piloto](docs/piloto.md).
