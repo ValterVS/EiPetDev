@@ -44,7 +44,10 @@ class StorageTest {
     @Test
     @org.springframework.transaction.annotation.Transactional
     void separatesKnownReservedAndInterruptedCosts() throws Exception {
-        var pilot = new Pilot("openai", "fixture", "fixture", 100000, 1, 5, 4500, false);
+        var pilot =
+                new Pilot(
+                        "openai", "fixture", "fixture", 100000, 1, 5, 4500, "default", 22000, 12000,
+                        10000, 2400, 1800);
         var budget = new Ledger(db, pilot, mapper);
         long previous = budget.usage().committedMicroUsd();
         long uncertain = budget.usage().uncertainMicroUsd();
@@ -64,6 +67,61 @@ class StorageTest {
         assertThat(mapper.writeValueAsString(result))
                 .contains(pending.id().toString(), "req_example", "CANCELLED")
                 .doesNotContain("privado");
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void carriesPreviousPilotForward() {
+        var pilot =
+                new Pilot(
+                        "openai", "fixture", "fixture", 1000000, 1, 5, 4500, "default", 22000, 4500,
+                        10000, 2400, 1800);
+        var book = new Ledger(db, pilot, mapper);
+        var before = book.usage();
+        for (int cost : new int[] {3145, 2458, 4500, 4500, 4500, 4500, 22000, 22000, 22000})
+            db.update(
+                    "insert into operations(id,capability,provider,model,status,cost)"
+                        + " values(gen_random_uuid(),?,'openai','prior',?,?)",
+                    cost == 4500 ? "transcription" : "evaluation",
+                    cost == 22000 ? "unknown" : "success",
+                    cost);
+        var result = book.accounting(0);
+        assertThat(result)
+                .containsEntry("availableMicroUsd", 910397L - before.committedMicroUsd())
+                .containsEntry("completedMicroUsd", 23603L)
+                .containsEntry("uncertainMicroUsd", 66000L + before.uncertainMicroUsd());
+        assertThat(result.get("groups").toString()).contains("prior", "18000", "71603");
+        book.reserve(UUID.randomUUID(), false);
+        assertThat(book.usage().uncertainMicroUsd()).isEqualTo(88000 + before.uncertainMicroUsd());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void independentCapsBlockBeforeReservation() {
+        for (boolean audio : new boolean[] {true, false}) {
+            var p =
+                    new Pilot(
+                            "openai",
+                            "fixture",
+                            "fixture",
+                            1000000,
+                            1,
+                            5,
+                            4500,
+                            "default",
+                            audio ? 22000 : 21999,
+                            audio ? 4499 : 4500,
+                            10000,
+                            2400,
+                            1800);
+            var book = new Ledger(db, p, mapper);
+            var before = book.usage();
+            assertThatThrownBy(() -> book.reserve(UUID.randomUUID(), audio))
+                    .isInstanceOfSatisfying(
+                            Problem.class, e -> assertThat(e.code).isEqualTo("OPERATION_CAP"));
+            assertThat(book.usage()).isEqualTo(before);
+            book.reserve(UUID.randomUUID(), !audio);
+        }
     }
 
     @Test
@@ -113,7 +171,10 @@ class StorageTest {
 
     @Test
     void concurrentReservationsSurviveUnknownUsage() throws Exception {
-        var pilot = new Pilot("openai", "fixture", "fixture", 22000, 1, 5, 12000, false);
+        var pilot =
+                new Pilot(
+                        "openai", "fixture", "fixture", 22000, 1, 5, 12000, "default", 22000, 12000,
+                        10000, 2400, 1800);
         var budget = new Ledger(db, pilot, mapper);
         try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
             var tasks =
@@ -130,7 +191,8 @@ class StorageTest {
                                                                                             .randomUUID(),
                                                                                     false));
                                                         } catch (Problem e) {
-                                                            assertThat(e.code).isEqualTo("BUDGET");
+                                                            assertThat(e.code)
+                                                                    .isEqualTo("BUDGET_RESERVED");
                                                             return null;
                                                         }
                                                     }))

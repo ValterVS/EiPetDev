@@ -1106,6 +1106,45 @@
               "$ref": "#/components/schemas/Operation"
             },
             "maxItems": 50
+          },
+          "evaluationCap": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "transcriptionCap": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "enum": ["openai", "simulated"]
+                },
+                "model": {
+                  "type": "string"
+                },
+                "capability": {
+                  "enum": ["evaluation", "transcription"]
+                },
+                "committed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "inputs": {
+                  "type": ["integer", "null"],
+                  "minimum": 0
+                },
+                "outputs": {
+                  "type": ["integer", "null"],
+                  "minimum": 0
+                }
+              },
+              "required": ["provider", "model", "capability", "committed", "inputs", "outputs"],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -1115,7 +1154,10 @@
           "reservedMicroUsd",
           "uncertainMicroUsd",
           "completedMicroUsd",
-          "operations"
+          "operations",
+          "evaluationCap",
+          "transcriptionCap",
+          "groups"
         ],
         "additionalProperties": false
       }

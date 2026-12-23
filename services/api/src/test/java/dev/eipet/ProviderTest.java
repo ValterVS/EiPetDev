@@ -17,7 +17,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 class ProviderTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final Pilot pilot =
-            new Pilot("openai", "gpt-6.1-terra", "gpt-transcribe", 100000, 1, 5, 12000, true);
+            new Pilot(
+                    "openai",
+                    "gpt-6.1-terra",
+                    "gpt-transcribe",
+                    100000,
+                    1,
+                    5,
+                    12000,
+                    "medium",
+                    22000,
+                    12000,
+                    10000,
+                    2400,
+                    1800);
     private final AtomicInteger calls = new AtomicInteger();
     private HttpServer server;
     private volatile String request;
@@ -189,12 +202,89 @@ class ProviderTest {
                                 "EIPET_MINUTE_MICRO_USD",
                                 "12000"));
         assertThatThrownBy(() -> Pilot.from(config)).isInstanceOf(IllegalStateException.class);
+        config.putAll(
+                Map.of(
+                        "EIPET_EVALUATION_CAP",
+                        "22000",
+                        "EIPET_TRANSCRIPTION_CAP",
+                        "4500",
+                        "EIPET_INPUT_TOKENS",
+                        "10000",
+                        "EIPET_OUTPUT_TOKENS",
+                        "2400",
+                        "EIPET_SIMPLE_OUTPUT_TOKENS",
+                        "1800"));
         config.put("OPENAI_API_KEY", "local-fixture");
         assertThat(Pilot.from(config).reserve(false)).isEqualTo(22000);
-        config.put("EIPET_LIMIT_MICRO_USD", "100001");
+        config.put("EIPET_LIMIT_MICRO_USD", "1000000");
+        assertThat(Pilot.from(config).limit()).isEqualTo(1000000);
+        for (String field :
+                java.util.List.of(
+                        "EIPET_EVALUATION_CAP",
+                        "EIPET_TRANSCRIPTION_CAP",
+                        "EIPET_INPUT_TOKENS",
+                        "EIPET_OUTPUT_TOKENS",
+                        "EIPET_SIMPLE_OUTPUT_TOKENS")) {
+            var incomplete = new java.util.HashMap<>(config);
+            incomplete.remove(field);
+            assertThatThrownBy(() -> Pilot.from(incomplete))
+                    .isInstanceOf(IllegalStateException.class);
+            incomplete.put(field, "-1");
+            assertThatThrownBy(() -> Pilot.from(incomplete))
+                    .isInstanceOf(IllegalStateException.class);
+        }
+        config.put("EIPET_LIMIT_MICRO_USD", "1000001");
         assertThatThrownBy(() -> Pilot.from(config)).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> Pilot.from(Map.of("EIPET_PROVIDER", "gemini")))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void economicalFollowupUsesEnforcedOutputLimit() throws Exception {
+        var c =
+                new Context(
+                        "Horta",
+                        Memory.seed("Horta", new Simulated().evaluate("Horta").value()),
+                        java.util.List.of(new Recent("Horta", "Quem usa?")),
+                        "Qual o próximo passo?");
+        assertThat(pilot.reserve(false, c)).isEqualTo(19000);
+        assertThat(pilot.estimate(false, new Answer<>("fixture", null, null), 19000))
+                .isEqualTo(19000);
+        assertThat(pilot.estimate(false, new Answer<>("fixture", 11000, 1800), 19000))
+                .isEqualTo(20000);
+        try (var ai = client()) {
+            assertThatThrownBy(() -> ai.converse(c)).isInstanceOf(Problem.class);
+            var sent = mapper.readTree(request);
+            assertThat(sent.path("max_output_tokens").asInt()).isEqualTo(1800);
+            var input = mapper.readTree(sent.path("input").asText());
+            assertThat(input.at("/recent/0/user").isMissingNode()).isTrue();
+            assertThat(input.path("original").asText()).isEqualTo("Horta");
+        }
+    }
+
+    @Test
+    void complexQuestionsKeepFullProfile() {
+        var p =
+                new Pilot(
+                        "openai",
+                        "fixture",
+                        "fixture",
+                        1000000,
+                        1,
+                        5,
+                        4500,
+                        "adaptive",
+                        22000,
+                        4500,
+                        10000,
+                        2400,
+                        1800);
+        var memory = Memory.seed("Horta", new Simulated().evaluate("Horta").value());
+        var c = new Context("Horta", memory, java.util.List.of(), "Quais alternativas e riscos?");
+        assertThat(p.reserve(false, c)).isEqualTo(22000);
+        assertThat(p.reasoning(c)).isEqualTo("medium");
+        assertThat(p.reasoning(new Context("Horta", memory, java.util.List.of(), "Pode resumir?")))
+                .isEqualTo("low");
     }
 
     @Test

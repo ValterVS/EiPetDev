@@ -30,7 +30,7 @@ record Item(
 
 record Usage(long limitMicroUsd, long committedMicroUsd, long uncertainMicroUsd) {}
 
-record Ticket(UUID id, long revision, boolean audio, String model) {}
+record Ticket(UUID id, long revision, boolean audio, String model, long reserved) {}
 
 @Service
 class Ledger {
@@ -87,11 +87,26 @@ from operations where provider='openai'
                             plan.idea().id(),
                             plan.idea().version())) throw Problem.cancelled();
         }
-        long price = pilot.reserve(audio);
+        long price = pilot.reserve(audio, plan == null ? null : plan.context());
         if (db.queryForObject(
                 "select exists(select 1 from operations where id=?)", Boolean.class, id))
             throw new Problem(409, "DUPLICATE", "Este pedido já foi registrado.");
-        if (price > 0 && price + usage().committedMicroUsd() > pilot.limit())
+        if (price > (audio ? pilot.transcriptionCap() : pilot.evaluationCap()))
+            throw new Problem(
+                    402,
+                    "OPERATION_CAP",
+                    "A reserva excede o teto desta operação. Confira os limites e tarifas.");
+        var usage = usage();
+        if (price > 0
+                && price + usage.committedMicroUsd() > pilot.limit()
+                && usage.uncertainMicroUsd() > 0
+                && price + usage.committedMicroUsd() - usage.uncertainMicroUsd() <= pilot.limit())
+            throw new Problem(
+                    402,
+                    "BUDGET_RESERVED",
+                    "Saldo comprometido por reservas em andamento ou incertas. Consulte a"
+                        + " contabilidade.");
+        if (price > 0 && price + usage.committedMicroUsd() > pilot.limit())
             throw new Problem(402, "BUDGET", "Saldo insuficiente para reservar esta operação.");
         String model = audio ? pilot.audioModel() : pilot.textModel();
         db.update(
@@ -104,7 +119,7 @@ from operations where provider='openai'
                 pilot.name(),
                 model,
                 price);
-        return new Ticket(id, enabled() ? revision : -1, audio, model);
+        return new Ticket(id, enabled() ? revision : -1, audio, model, price);
     }
 
     @Transactional
@@ -116,7 +131,7 @@ from operations where provider='openai'
     public Operations.Result complete(
             Ticket ticket, Answer<?> answer, String text, String source, long ms, Prepared plan) {
         long current = lock();
-        long cost = pilot.estimate(ticket.audio(), answer);
+        long cost = pilot.estimate(ticket.audio(), answer, ticket.reserved());
         int rows =
                 db.update(
                         """
@@ -212,6 +227,17 @@ where id=? and status='reserved'
                 usage.uncertainMicroUsd() - reserved,
                 "completedMicroUsd",
                 usage.committedMicroUsd() - usage.uncertainMicroUsd(),
+                "evaluationCap",
+                pilot.evaluationCap(),
+                "transcriptionCap",
+                pilot.transcriptionCap(),
+                "groups",
+                db.queryForList(
+                        """
+select provider,model,capability,sum(cost)::bigint as committed,
+sum(input_tokens) as inputs,sum(output_tokens) as outputs
+from operations group by provider,model,capability order by provider,model,capability
+"""),
                 "operations",
                 db.queryForList(
                         """
