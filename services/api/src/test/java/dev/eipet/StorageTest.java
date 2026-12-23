@@ -33,11 +33,20 @@ class StorageTest {
     @Autowired TransactionTemplate tx;
 
     @Test
+    void corsOnlyOnAllowedOrigins() throws Exception {
+        mvc.perform(get("/api/v2/settings").header("Origin", "http://localhost:3000"))
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+        mvc.perform(get("/api/v2/settings").header("Origin", "http://evil.example:3000"))
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @Test
     void migrationAndReadiness() throws Exception {
         assertThat(
                         db.queryForObject(
                                 "select count(*) from flyway_schema_history where success and"
-                                    + " version='1'",
+                                        + " version='1'",
                                 Integer.class))
                 .isOne();
         mvc.perform(get("/api/v2/ready")).andExpect(status().isOk());
