@@ -1,6 +1,6 @@
 # Primeiro laboratório LCDWIKI ES3C28P
 
-**PENDING_HARDWARE · placa recebida, homologação física não iniciada.** Não houve gravação nesta entrega, conexão de bateria ou uso de fios. Este roteiro não executa ações automaticamente. Não usar Upload, Debug, Erase, gravação de filesystem ou ferramentas externas de flash. O firmware de fábrica deve permanecer intacto.
+**PENDING_HARDWARE · placa recebida, homologação física pendente.** A inspeção inicial preserva o firmware de fábrica. Use apenas a conexão USB. O primeiro upload segue os pré-requisitos de bancada abaixo.
 
 ## Inspeção inicial, quando autorizada
 
@@ -31,9 +31,17 @@ Antes de energizar, fotografe os dois lados, serigrafia, revisão, marcação de
 
 ## Barreira antes de qualquer gravação
 
-O projeto bloqueia os dois alvos S3. O manifesto genérico não descreve a placa entregue. Para uma liberação futura, exigir confirmação da revisão e dos sinais na unidade, método confiável de backup e recuperação do firmware de fábrica, memória, modo de boot e plano de partições verificados, revisão de segurança e autorização específica do proprietário. Não há instrução de desbloqueio nesta entrega.
+Antes de gravar, confirme a revisão e os sinais na unidade, a memória, o modo de boot e o plano de partições. Revise a segurança da unidade, confirme um método confiável de backup e recuperação do firmware de fábrica e obtenha autorização específica do proprietário. O upload do laboratório sobrescreve o bootloader, a tabela de partições, os dados de seleção de boot e a aplicação nas regiões correspondentes.
 
-## Laboratório futuro, somente depois da liberação e instalação autorizadas
+Para a bancada autorizada neste Mac, o script aceita exclusivamente o alvo `upload` de `es3c28p_lab`, com o perfil de 16 MB e QIO/OPI e a porta `/dev/cu.usbmodem101` explícita na linha de comando. O VID/PID `303A:1001` identifica a interface Espressif. A identificação da revisão da LCDWIKI é feita na unidade. `s3_compile`, apagamento, upload de filesystem, depuração e comandos ou opções de uploader personalizados ficam bloqueados pela proteção dos alvos S3.
+
+```sh
+pio run -d firmware/device -e es3c28p_lab -t upload --upload-port /dev/cu.usbmodem101
+```
+
+A enumeração USB e a simulação de upload do SCons confirmaram a porta e o comando de bancada. A simulação mostrou gravação nos offsets `0x0000`, `0x8000`, `0xe000` e `0x10000`, sem opção de apagamento integral. A revisão da placa, a memória física e a recuperação da imagem de fábrica seguem sem confirmação. Display e toque aguardam ensaio na unidade.
+
+## Laboratório após instalação autorizada
 
 O alvo `es3c28p_lab` tem comandos ASCII por linha na serial USB a 115200. Inicializa apenas o console e imprime diagnóstico. Não há toque, tela, rádio, áudio ou conexão automática com servidores no boot. Não enviar esses comandos ao software de fábrica.
 

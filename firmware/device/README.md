@@ -1,6 +1,6 @@
 # EiPetDev • firmware e laboratório
 
-**PENDING_HARDWARE.** Os alvos s3_compile e es3c28p_lab servem exclusivamente para compilação. A LCDWIKI ES3C28P foi identificada visualmente. A revisão da unidade está pendente. Não grave a imagem nem use a opção Upload. A extensão do VS Code pode exibir ações incompatíveis com o estado de identificação da placa. A configuração bloqueia os alvos de upload e programação usuais.
+**PENDING_HARDWARE.** `s3_compile` é exclusivo de compilação. A LCDWIKI ES3C28P foi identificada visualmente e a revisão da unidade está pendente. O upload de `es3c28p_lab` é restrito ao comando e à porta do [roteiro físico](../../docs/hardware/bring-up.md), depois de verificar seus pré-requisitos.
 
 ## MacBook Apple Silicon
 
@@ -93,7 +93,7 @@ Validação desta etapa em Linux e GitHub Actions. Instruções para macOS ARM64
 
 ## Laboratório ES3C28P
 
-O comando `pio run -d firmware/device -e es3c28p_lab` compila sem porta USB. Use o Python do ambiente virtual do PlatformIO para rodar o teste da proteção. Não use tarefas de gravação nem depurador. O alvo físico herda do genérico o compilador e o framework. Seu único arquivo de entrada é `src/es3c28p.cpp`. Em `include/es3c28p.hpp` ficam os sinais documentais, quatro descritores de avatar RGB565 limitados a 32 bytes no total, a geometria e o tratamento de contatos. Os testes de protocolos, microfone e voz simulados continuam no alvo nativo.
+O comando `pio run -d firmware/device -e es3c28p_lab` compila sem porta USB. Use o Python do ambiente virtual do PlatformIO para rodar o teste da proteção. O alvo físico herda do genérico o compilador e o framework. Seu único arquivo de entrada é `src/es3c28p.cpp`. Em `include/es3c28p.hpp` ficam os sinais documentais, quatro descritores de avatar RGB565 limitados a 32 bytes no total, a geometria e o tratamento de contatos. Os testes de protocolos, microfone e voz simulados continuam no alvo nativo.
 
 O [roteiro de bancada](../../docs/hardware/bring-up.md) distingue a observação do firmware de fábrica dos comandos futuros do laboratório. O [registro técnico](../../docs/hardware/hipoteses.md) apresenta as fontes e a [ADR 004](../../docs/architecture/adr-004-dispositivo.md) explica o isolamento. Não há integração física com a API, credenciais, teste automático de periféricos ou driver de áudio neste alvo.
 

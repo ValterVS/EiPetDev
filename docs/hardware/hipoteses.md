@@ -44,4 +44,4 @@ O [driver de referência ILI9341 1.6.2](https://github.com/adafruit/Adafruit_ILI
 
 O decodificador usa leitura de TD_STATUS em 0x02 e registros com passo de seis bytes conforme a [referência de protocolo da família FocalTech no ESP-BSP](https://github.com/espressif/esp-bsp/blob/850ee485e9b03c32bc2a2bbc433dbfe98c132a6d/components/lcd_touch/esp_lcd_touch_ft5x06/esp_lcd_touch_ft5x06.c). Aceita até dois contatos se reportados. O protocolo específico da revisão, o multitoque e a calibração ainda dependem de verificação. Não se usa ACK como identificação conclusiva do CI.
 
-**Gravação bloqueada.** Confirmar revisão, alimentação, memória, compatibilidade de inicialização, recuperação da demonstração e evidências da unidade. Siga o [roteiro de bancada](bring-up.md).
+**Pré-requisitos para gravar.** Confirmar revisão, alimentação, memória, compatibilidade de inicialização e recuperação da demonstração na unidade. Siga o [roteiro de bancada](bring-up.md).
