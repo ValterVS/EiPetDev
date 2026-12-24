@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/intelligence-voice-history]
+    branches: [feat/intelligence-voice-history, feat/esp32-device-integration]
 
 permissions:
   contents: read
@@ -36,6 +36,10 @@ jobs:
           cache-dependency-path: |
             services/api/pom.xml
             services/api/.mvn/wrapper/maven-wrapper.properties
+      - run: python3 -m pip install platformio==6.1.18
+      - name: ESP32-S3 genérico, somente compilação
+        working-directory: firmware/device
+        run: pio run -e s3_compile
       - run: corepack enable
       - run: echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
         id: pnpm

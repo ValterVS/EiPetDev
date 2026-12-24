@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 const task = process.argv[2];
-if (!["test", "verify", "e2e", "contract"].includes(task)) throw new Error("Tarefa inválida");
+if (!["test", "verify", "e2e", "contract", "device"].includes(task))
+  throw new Error("Tarefa inválida");
 const env = {
   ...process.env,
   POSTGRES_PASSWORD: randomUUID(),
@@ -10,6 +11,11 @@ const env = {
   EIPET_TEST: "true",
 };
 delete env.OPENAI_API_KEY;
+delete env.EIPET_DEVICE_TOKEN;
+if (task === "device" || task === "e2e") {
+  execFileSync(process.execPath, ["scripts/firmware.mjs"], { env, stdio: "inherit" });
+  env.EIPET_DEVICE_TOKEN = randomUUID() + randomUUID();
+}
 const project = `eipet-test-${randomUUID()}`;
 function compose(args, output = false) {
   return execFileSync("docker", ["compose", "-p", project, "-f", "compose.test.yaml", ...args], {
