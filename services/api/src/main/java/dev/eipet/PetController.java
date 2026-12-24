@@ -30,7 +30,10 @@ class PetController {
                     "intensity");
     private static final Map<String, Set<String>> OPTIONS =
             Map.of(
-                    "mascot", Set.of("rebim", "tamu", "lumia", "ziper"),
+                    "mascot",
+                            Set.of(
+                                    "rebim", "tamu", "lumia", "ziper", "brotim", "fagulha", "quina",
+                                    "molin", "marola", "pirua", "malha", "dobra"),
                     "style", Set.of("pixel", "cartoon"),
                     "scene", Set.of("valley", "orbit", "studio", "lagoon"),
                     "voice", Set.of("auto", "text"),

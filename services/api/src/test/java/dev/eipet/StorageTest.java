@@ -368,4 +368,26 @@ class StorageTest {
         mvc.perform(get(path)).andExpect(jsonPath("$.bond").value(1));
         mvc.perform(delete(path)).andExpect(jsonPath("$.bond").value(1));
     }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void newCandidatesKeepSharedBondAndLedger() throws Exception {
+        var before = ledger.accounting(0);
+        ledger.configure(false);
+        db.update("update local_profile set bond=41 where id=1");
+        for (String id :
+                java.util.List.of(
+                        "brotim", "fagulha", "quina", "molin", "marola", "pirua", "malha",
+                        "dobra")) {
+            mvc.perform(
+                            put("/api/v3/pet")
+                                    .contentType("application/json")
+                                    .content(PET.replace("tamu", id)))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/v3/pet"))
+                    .andExpect(jsonPath("$.preferences.mascot").value(id))
+                    .andExpect(jsonPath("$.bond").value(41));
+        }
+        assertThat(ledger.accounting(0)).isEqualTo(before);
+    }
 }

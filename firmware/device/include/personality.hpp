@@ -2,7 +2,21 @@
 #include <cstdint>
 
 namespace pet {
-enum class Mascot : uint8_t { Rebim, Tamu, Lumia, Ziper };
+enum class Mascot : uint8_t {
+  Rebim,
+  Tamu,
+  Lumia,
+  Ziper,
+  Brotim,
+  Fagulha,
+  Quina,
+  Molin,
+  Marola,
+  Pirua,
+  Malha,
+  Dobra,
+  Count
+};
 enum class Art : uint8_t { Pixel, Cartoon };
 enum class Scene : uint8_t { Studio, Valley, Lagoon, Orbit };
 enum class Face : uint8_t {
@@ -34,7 +48,7 @@ struct Personality {
   bool textOnly = false, reduced = false;
   uint8_t version = 1;
   bool valid() const {
-    return version == 1 && mascot <= Mascot::Ziper && scene <= Scene::Orbit &&
+    return version == 1 && mascot < Mascot::Count && scene <= Scene::Orbit &&
            art <= Art::Cartoon && celebration >= Motion::Nod &&
            celebration <= Motion::Sparkle && energy <= 3 && curiosity <= 3 &&
            humor <= 3 && focus <= 3 && warmth <= 3 && boldness <= 3 &&
@@ -49,7 +63,19 @@ constexpr Personality catalog[] = {
     {Mascot::Rebim, Scene::Studio, Motion::Nod, 1, 2, 0, 3, 1, 1, 1, 1},
     {Mascot::Tamu, Scene::Valley, Motion::Bounce, 2, 3, 1, 1, 3, 1, 2, 2},
     {Mascot::Lumia, Scene::Lagoon, Motion::Sparkle, 2, 3, 2, 1, 2, 3, 2, 3},
-    {Mascot::Ziper, Scene::Orbit, Motion::Bounce, 3, 1, 3, 2, 1, 3, 3, 3}};
+    {Mascot::Ziper, Scene::Orbit, Motion::Bounce, 3, 1, 3, 2, 1, 3, 3, 3},
+    {Mascot::Brotim, Scene::Valley, Motion::Nod, 1, 3, 1, 1, 3, 1, 1, 2},
+    {Mascot::Fagulha, Scene::Studio, Motion::Bounce, 3, 3, 1, 3, 1, 3, 2, 3},
+    {Mascot::Quina, Scene::Orbit, Motion::Sparkle, 2, 3, 2, 1, 2, 3, 2, 2},
+    {Mascot::Molin, Scene::Studio, Motion::Bounce, 2, 2, 1, 3, 2, 2, 1, 2},
+    {Mascot::Marola, Scene::Lagoon, Motion::Sparkle, 1, 3, 1, 1, 3, 2, 2, 2},
+    {Mascot::Pirua, Scene::Valley, Motion::Bounce, 3, 2, 2, 2, 2, 3, 3, 3},
+    {Mascot::Malha, Scene::Orbit, Motion::Sparkle, 1, 2, 0, 3, 1, 2, 1, 1},
+    {Mascot::Dobra, Scene::Valley, Motion::Nod, 1, 1, 0, 3, 2, 1, 1, 1},
+};
+static_assert(sizeof(catalog) <= 192, "Orcamento do catalogo");
+static_assert(sizeof(catalog) / sizeof(Personality) ==
+              static_cast<unsigned>(Mascot::Count));
 static_assert(sizeof(Personality) <= 16, "Limite da personalidade");
 struct Look {
   Face face = Face::Calm;
