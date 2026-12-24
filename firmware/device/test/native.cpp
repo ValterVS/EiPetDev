@@ -1,0 +1,165 @@
+#include "simulated.hpp"
+#include "station.hpp"
+#include <cassert>
+#include <iostream>
+using namespace pet;
+const char *hello =
+    R"({"device":"native-s3","version":1,"provider":"simulated","audio":"pcm16le"})";
+const char *response =
+    R"({"speech":"Olá","handle":"11111111-1111-4111-8111-111111111111","reaction":"bounce","emotion":"happy","provider":"simulated"})";
+struct Rig {
+  Sim s;
+  Device d{s.hardware()};
+  Rig() {
+    d.tick();
+    d.tick();
+    d.complete(s.id, hello);
+    assert(d.view().phase == Phase::Idle);
+  }
+};
+int main() {
+  {
+    Sim s;
+    s.configuredFlag = false;
+    Device d(s.hardware());
+    d.tick();
+    assert(d.view().phase == Phase::Setup);
+    d.text("x");
+    assert(!s.id);
+  }
+  {
+    Rig r;
+    r.s.tap = Frame::hit(20, 200);
+    r.d.tick();
+    assert(r.s.capturing);
+    r.d.act(Action::Cancel);
+    assert(!r.s.capturing && r.s.last.phase == Phase::Idle);
+  }
+  {
+    Rig r;
+    r.d.act(Action::Primary);
+    r.s.time = 30000;
+    r.d.tick();
+    assert(r.s.kind == Request::Audio);
+    r.d.complete(r.s.id, R"({"text":"A \"B\""})");
+    assert(r.s.kind == Request::Text &&
+           r.s.body.find("\\\"B\\\"") != std::string::npos &&
+           r.s.pcm[1600] == 0);
+  }
+  {
+    Rig r;
+    r.d.text("x");
+    auto n = r.s.id;
+    r.d.text("y");
+    assert(r.s.id == n);
+    r.d.act(Action::Cancel);
+    r.d.complete(n, response);
+    assert(r.s.cancels == 1 && r.d.view().speech.empty());
+  }
+  {
+    Rig r;
+    r.d.text("teste");
+    r.s.time += 42000;
+    r.d.tick();
+    assert(r.s.last.phase == Phase::Error && r.s.cancels == 1);
+    r.d.act(Action::Primary);
+    r.d.tick();
+    r.d.complete(r.s.id, hello);
+    assert(r.s.last.phase == Phase::Idle);
+  }
+  {
+    Rig r;
+    r.s.link = false;
+    r.d.tick();
+    assert(r.s.last.phase == Phase::Offline);
+    r.s.time = 999;
+    r.d.tick();
+    assert(r.s.attempts == 1);
+    r.s.time++;
+    r.d.tick();
+    r.s.time += 10000;
+    r.d.tick();
+    r.s.time += 1999;
+    r.d.tick();
+    assert(r.s.attempts == 2);
+    r.s.time++;
+    r.d.tick();
+    assert(r.s.attempts == 3);
+  }
+  {
+    Rig r;
+    r.s.fixture = true;
+    r.d.text("x");
+    r.d.complete(r.s.id, response);
+    assert(r.s.playing && r.s.last.phase == Phase::Speaking);
+    r.d.act(Action::Mute);
+    assert(!r.s.playing && r.s.last.phase == Phase::Idle);
+  }
+  {
+    Rig r;
+    r.d.text("x");
+    r.d.complete(r.s.id, "{}");
+    assert(r.s.last.phase == Phase::Error);
+    r.d.reset();
+    assert(r.s.last.phase == Phase::Boot);
+  }
+  {
+    Rig r;
+    r.d.text("x");
+    r.d.complete(r.s.id, std::string(16385, 'a'));
+    assert(r.s.last.phase == Phase::Error);
+  }
+  {
+    Rig r;
+    r.d.text("x");
+    r.d.complete(r.s.id, response);
+    r.d.text("mais");
+    assert(r.s.body.find("handle") != std::string::npos);
+    r.d.reset();
+    r.d.tick();
+    r.d.tick();
+    r.d.complete(r.s.id, hello);
+    r.d.text("outra");
+    assert(r.s.body.find("handle") == std::string::npos);
+  }
+  {
+    assert(validPcm(3200) && validPcm(960000) && !validPcm(3201) &&
+           !validPcm(960002) && !validPcm(0));
+  }
+  {
+    Rig r;
+    r.d.act(Frame::hit(280, 200));
+    assert(!r.s.configured() && !r.s.link && r.s.last.phase == Phase::Setup);
+    assert(Frame::hit(315, 230) == Action::None);
+  }
+  {
+    StationSettings settings;
+    assert(!settings.configure("", ""));
+    std::string fake(10, 'x');
+    assert(settings.configure("fixture", fake.c_str()));
+    struct Radio {
+      bool persistentFlag = true, reconnect = true, begun = false;
+      void persistent(bool p) { persistentFlag = p; }
+      void setAutoReconnect(bool a) { reconnect = a; }
+      void begin(const char *, const char *) { begun = true; }
+    } radio;
+    settings.begin(radio);
+    assert(!radio.persistentFlag && !radio.reconnect && radio.begun);
+    settings.forget();
+    radio.begun = false;
+    settings.begin(radio);
+    assert(!radio.begun);
+  }
+  {
+    Rig r;
+    r.s.fixture = true;
+    r.d.text("teste");
+    r.d.complete(r.s.id, response);
+    for (int i = 0; i < 5; i++)
+      r.s.playChunk();
+    r.d.tick();
+    assert(r.s.last.phase == Phase::Idle && r.s.remaining == 0);
+  }
+  std::cout << "14 cenarios nativos OK. Device=" << sizeof(Device)
+            << " bytes, frame=" << sizeof(Frame) << " bytes\n";
+}
