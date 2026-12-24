@@ -122,7 +122,7 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
       const display = document.createElement("div");
       display.id = "device-frame";
       display.style.cssText =
-        "position:relative;width:320px;height:240px;background:#28263c;font: bold 13px system-ui;color:white";
+        "position:absolute;top:0;left:0;z-index:2;width:320px;height:240px;background:#28263c;font: bold 13px system-ui;color:white";
       const scene = el.querySelector("svg.scene")?.cloneNode(true) as SVGElement;
       scene.style.height = "176px";
       scene.setAttribute("viewBox", "0 12 120 66");
@@ -145,6 +145,10 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
       }
       document.body.appendChild(display);
     }, frame);
+    expect(await page.locator("#device-frame").boundingBox()).toMatchObject({
+      width: 320,
+      height: 240,
+    });
     await page.locator("#device-frame").screenshot({ path: "test-results/device.png" });
 
     const transcript = await exchange(await send("touch 60 210"));
