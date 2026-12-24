@@ -125,6 +125,7 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
         "position:relative;width:320px;height:240px;background:#28263c;font: bold 13px system-ui;color:white";
       const scene = el.querySelector("svg.scene")?.cloneNode(true) as SVGElement;
       scene.style.height = "176px";
+      scene.setAttribute("viewBox", "0 12 120 66");
       display.appendChild(scene);
       const status = document.createElement("div");
       status.style.cssText =
