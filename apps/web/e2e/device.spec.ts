@@ -29,6 +29,9 @@ type Event = {
   state: string;
   emotion: string;
   reaction: string;
+  motion: string;
+  face: string;
+  mascot: string;
 };
 
 test("contrato e escopo do laboratório", async () => {
@@ -38,7 +41,7 @@ test("contrato e escopo do laboratório", async () => {
     expect(r.status).toBe(401);
     expect(ajv.validate(contract.components.schemas.Failure, await r.json())).toBe(true);
   }
-  for (const path of ["v3/ideas", "v3/accounting", "v2/settings", "v2/history"]) {
+  for (const path of ["v3/pet", "v3/ideas", "v3/accounting", "v2/settings", "v2/history"]) {
     expect((await fetch(`http://127.0.0.1:8090/api/${path}`, { headers: auth })).status).toBe(403);
   }
   expect(
@@ -106,9 +109,15 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
     // Renderizador de teste: cenário SVG existente e estado vindo do processo C++.
     await page.goto("/");
     await expect(page.getByRole("status")).toHaveText("Em espera");
-    const screen = page.locator(".screen");
+
     const frame = await send("touch 60 210");
     expect(frame.state).toBe("Gravando");
+    await page.goto("/mascotes");
+    await page.getByRole("button", { name: "Escutando" }).click();
+    const screen = page.locator("figure").first();
+    await expect(screen.locator(".scene")).toHaveAttribute("data-id", frame.mascot);
+    await expect(screen.locator(".scene")).toHaveAttribute("data-face", frame.face);
+    await expect(screen.locator(".scene")).toHaveAttribute("data-motion", frame.motion);
     await screen.evaluate((el, event) => {
       const display = document.createElement("div");
       display.id = "device-frame";

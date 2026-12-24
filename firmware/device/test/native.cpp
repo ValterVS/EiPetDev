@@ -161,6 +161,82 @@ int main() {
     assert(r.s.last.phase == Phase::Idle && r.s.remaining == 0 &&
            r.s.sampleSum == 1);
   }
-  std::cout << "14 cenarios nativos OK. Device=" << sizeof(Device)
+  {
+    for (const auto &p : catalog)
+      assert(p.valid());
+    static_assert(sizeof(catalog) == 4 * sizeof(Personality));
+    assert(stage(9) == Bond::First && stage(10) == Bond::Companion &&
+           stage(40) == Bond::Partner && stage(100) == Bond::Duo);
+  }
+  {
+    Rig r;
+    r.s.preferences = catalog[2];
+    r.s.preferences.art = Art::Cartoon;
+    r.s.confirmed = 42;
+    r.d.reset();
+    assert(r.d.view().personality.mascot == Mascot::Lumia &&
+           r.d.view().personality.art == Art::Cartoon &&
+           r.d.view().bond == Bond::Partner);
+    r.s.preferences.version = 2;
+    r.d.reset();
+    assert(r.d.view().personality.mascot == Mascot::Tamu);
+    r.s.preferences = catalog[0];
+    r.s.preferences.intensity = 4;
+    assert(!r.s.preferences.valid());
+  }
+  {
+    Rig r;
+    const auto id = r.s.id;
+    r.s.time = 30000;
+    r.d.tick();
+    assert(r.s.last.look.face == Face::Side);
+    r.s.time += 900;
+    r.d.tick();
+    assert(r.s.last.look.face == Face::Calm);
+    r.s.time = 180000;
+    r.d.tick();
+    assert(r.s.last.look.asleep && !r.s.playing && r.s.id == id &&
+           !r.s.cancels);
+    r.d.act(Action::Primary);
+    assert(!r.s.last.look.asleep && r.s.last.look.face == Face::Curious &&
+           r.s.last.look.motion == Motion::Float);
+  }
+  {
+    Rig r;
+    r.d.text("teste");
+    r.d.complete(r.s.id, response);
+    assert(r.s.last.look.motion == Motion::Bounce);
+    r.s.time = 1400;
+    r.d.tick();
+    assert(r.s.last.look.motion == Motion::Still);
+    r.d.text("detalhe");
+    r.d.complete(r.s.id, response);
+    assert(r.s.last.look.motion == Motion::Still);
+    r.s.link = false;
+    r.d.tick();
+    assert(r.s.last.look.face == Face::Closed);
+  }
+  {
+    Sim s;
+    s.preferences = catalog[3];
+    s.preferences.reduced = true;
+    s.preferences.textOnly = true;
+    s.fixture = true;
+    Device d(s.hardware());
+    d.tick();
+    d.tick();
+    d.complete(s.id, hello);
+    d.text("texto");
+    assert(s.last.look.motion == Motion::Still);
+    d.complete(s.id, response);
+    assert(!s.playing && s.last.look.motion == Motion::Still);
+    s.time = 180000;
+    d.tick();
+    assert(!s.last.look.asleep);
+    auto p = catalog[1];
+    p.frequency = 0;
+    assert(!idleLook(p, 180000, false).asleep);
+  }
+  std::cout << "19 cenarios nativos OK. Device=" << sizeof(Device)
             << " bytes, frame=" << sizeof(Frame) << " bytes\n";
 }
