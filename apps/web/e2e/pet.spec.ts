@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("compara os oito protótipos por teclado, sem API, em desktop e celular", async ({ page }) => {
+test("compara os 24 protótipos por teclado, sem API, em desktop e celular", async ({ page }) => {
   const api: string[] = [];
   await page.route("**/api/**", (r) => {
     api.push(r.request().url());
@@ -12,8 +12,21 @@ test("compara os oito protótipos por teclado, sem API, em desktop e celular", a
   await expect(frames).toHaveCount(2);
   const box = await frames.first().boundingBox();
   expect([box?.width, box?.height]).toEqual([320, 240]);
-  for (const [n, id] of ["rebim", "tamu", "lumia", "ziper"].entries()) {
-    const b = page.locator(".cast button").nth(n);
+  for (const [n, id] of [
+    "rebim",
+    "tamu",
+    "lumia",
+    "ziper",
+    "brotim",
+    "fagulha",
+    "quina",
+    "molin",
+    "marola",
+    "pirua",
+    "malha",
+    "dobra",
+  ].entries()) {
+    const b = page.locator(".choose").nth(n);
     await b.focus();
     await page.keyboard.press("Enter");
     await expect(b).toHaveAttribute("aria-pressed", "true");
@@ -27,7 +40,7 @@ test("compara os oito protótipos por teclado, sem API, em desktop e celular", a
   await expect(frames.last()).toHaveAttribute("data-scene", "lagoon");
   await expect(frames.first().locator(".actor")).toHaveCSS("animation-name", "pet-jump");
   await page.getByRole("button", { name: "Pausar animação" }).click();
-  await expect(frames.last().locator(".actor")).toHaveCSS("animation-name", "none");
+  await expect(frames.last().locator(".actor")).toHaveCSS("animation-play-state", "paused");
   await page.getByLabel("Estilo").selectOption("cartoon");
   await expect(frames).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 740 });
@@ -45,6 +58,8 @@ test("personalização sem backend continua na aba", async ({ page }) => {
   await page.getByRole("button", { name: /Personalizar/ }).click();
   await page.locator(".cast button").first().click();
   await expect(page.locator(".screen .scene")).toHaveAttribute("data-id", "rebim");
+  await page.locator(".cast button").filter({ hasText: "Marola" }).click();
+  await expect(page.locator(".screen .scene")).toHaveAttribute("data-id", "marola");
   await expect(page.getByRole("button", { name: "Salvar preferências" })).toBeDisabled();
 });
 

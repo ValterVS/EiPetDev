@@ -2,11 +2,14 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Phase } from "../app/machine";
+import { profiles } from "../app/mascotes/profiles";
+import { palettes } from "../app/newcomers";
 import {
   catalog,
   defaults,
   idlePose,
   type Mascot,
+  mascots,
   type Pose,
   phaseState,
   pose,
@@ -24,8 +27,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const ids = Object.keys(catalog) as Mascot[];
-it("serializa os quatro perfis com o esquema v1", () => {
-  expect(ids).toHaveLength(4);
+it("serializa os doze perfis com o esquema v1", () => {
+  expect(ids).toHaveLength(12);
   for (const id of ids) {
     const p = defaults(id);
     expect(validPet(JSON.parse(JSON.stringify(p)))).toBe(true);
@@ -124,4 +127,27 @@ it("em repouso não acessa rede, alto-falante ou reservas e cede à operação a
   }
   expect(network).not.toHaveBeenCalled();
   expect(speak).not.toHaveBeenCalled();
+});
+
+it("distingue 12 identidades, 36 alternativas e 12 paletas", () => {
+  const names = Object.values(mascots) as string[];
+  expect(Object.keys(profiles)).toEqual(ids);
+  for (const id of ids) {
+    const p = profiles[id];
+    expect(p.alternatives).toHaveLength(3);
+    names.push(...p.alternatives);
+    expect(p.say).toMatch(/[A-ZÁÍÚ]/);
+    for (const color of palettes[id]) expect(color).toMatch(/^#[a-f0-9]{6}$/);
+  }
+  expect(new Set(names).size).toBe(48);
+  expect(new Set(Object.values(palettes).map((p) => p.join())).size).toBe(12);
+});
+it("oferece pose estática para cada candidato mesmo em prévia automática", () => {
+  for (const id of ids) {
+    const pet = { ...defaults(id), intensity: 0 };
+    for (const state of Object.keys(states) as Pose["state"][]) {
+      const svg = renderToStaticMarkup(<Scene pet={pet} look={pose(pet, state)} automatic />);
+      expect(svg).toContain('data-motion="still"');
+    }
+  }
 });
