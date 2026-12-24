@@ -1,4 +1,5 @@
 #pragma once
+#include "personality.hpp"
 #include <ArduinoJson.h>
 #include <cstdint>
 #include <string>
@@ -28,6 +29,9 @@ struct Frame {
   Phase phase;
   bool wifi, muted;
   std::string emotion, reaction, speech;
+  Personality personality = catalog[1];
+  Look look{};
+  Bond bond = Bond::First;
   const char *label() const {
     static const char *labels[] = {
         "Iniciando",     "Configurar", "Conectando", "Em espera", "Gravando",
@@ -65,6 +69,8 @@ struct Clock {
   virtual uint32_t now() const = 0;
 };
 struct Storage {
+  virtual Personality petProfile() const { return catalog[1]; }
+  virtual uint32_t savedTurns() const { return 0; }
   virtual bool configured() const = 0;
   virtual void forget() = 0;
 };
@@ -112,13 +118,71 @@ class Device {
   uint32_t since = 0, backoff = 1000, seq = 0;
   bool pending = false;
   std::string handle;
+  bool celebration = false, hasCelebrated = false, answered = false;
+  uint32_t celebratedAt = 0;
+  void loadPet() {
+    const auto p = hw.storage.petProfile();
+    frame.personality = p.valid() ? p : catalog[1];
+    frame.bond = stage(hw.storage.savedTurns());
+  }
+  Look visual(uint32_t elapsed) const {
+    const auto &p = frame.personality;
+    switch (frame.phase) {
+    case Phase::Boot:
+    case Phase::Offline:
+      return {Face::Closed};
+    case Phase::Error:
+      return {Face::Oops};
+    case Phase::Setup:
+      return {Face::Curious};
+    case Phase::Connecting:
+    case Phase::Thinking:
+    case Phase::Transcribing:
+      return {p.focus >= 2 ? Face::Thoughtful : Face::Side, Motion::Nod};
+    case Phase::Listening:
+      return {p.curiosity >= 2 ? Face::Curious : Face::Calm, Motion::Float};
+    case Phase::Speaking:
+      return {frame.emotion == "happy"        ? Face::Happy
+              : frame.emotion == "thoughtful" ? Face::Thoughtful
+              : frame.emotion == "curious"    ? Face::Curious
+                                              : Face::Calm,
+              p.boldness < 2                ? Motion::Nod
+              : frame.reaction == "sparkle" ? Motion::Sparkle
+              : frame.reaction == "bounce"  ? Motion::Bounce
+                                            : Motion::Nod};
+    case Phase::Idle:
+      return idleLook(p, elapsed, celebration);
+    }
+    return {};
+  }
+  void render(uint32_t elapsed = 0, bool force = true) {
+    auto next = visual(elapsed);
+    if (frame.personality.reduced || !frame.personality.intensity)
+      next.motion = Motion::Still;
+    if (!force && frame.look.face == next.face &&
+        frame.look.motion == next.motion && frame.look.asleep == next.asleep)
+      return;
+    frame.look = next;
+    hw.screen.draw(frame);
+  }
   void show(Phase state) {
     frame.phase = state;
     frame.wifi = hw.net.online();
     since = hw.clock.now();
-    hw.screen.draw(frame);
+    celebration = state == Phase::Idle && answered &&
+                  frame.personality.spontaneous() &&
+                  (!hasCelebrated ||
+                   since - celebratedAt >= frame.personality.interval());
+    if (celebration) {
+      celebratedAt = since;
+      hasCelebrated = true;
+    }
+    if (state != Phase::Speaking)
+      answered = false;
+    render();
   }
   void clear() {
+    answered = false;
     if (pending)
       hw.api.send(Request::Cancel, seq, "");
     pending = false;
@@ -167,7 +231,7 @@ class Device {
   }
 
 public:
-  explicit Device(Hardware hardware) : hw(hardware) {}
+  explicit Device(Hardware hardware) : hw(hardware) { loadPet(); }
   const Frame &view() const { return frame; }
   uint32_t operation() const { return seq; }
   void reset() {
@@ -175,6 +239,8 @@ public:
     frame = {Phase::Boot, false, false, "curious", "nod", ""};
     handle.clear();
     backoff = 1000;
+    hasCelebrated = false;
+    loadPet();
     show(Phase::Boot);
   }
   void newIdea() {
@@ -260,7 +326,9 @@ public:
         lost();
         return;
       }
-      if (state == Phase::Listening && elapsed >= 30000)
+      if (state == Phase::Idle)
+        render(elapsed, false);
+      else if (state == Phase::Listening && elapsed >= 30000)
         act(Action::Primary);
       else if (pending && elapsed >= 42000)
         fail();
@@ -317,8 +385,10 @@ public:
     frame.speech = speech;
     frame.emotion = emotion;
     frame.reaction = reaction;
-    show(!frame.muted && hw.speaker.play(speech) ? Phase::Speaking
-                                                 : Phase::Idle);
+    answered = true;
+    show(!frame.muted && !frame.personality.textOnly && hw.speaker.play(speech)
+             ? Phase::Speaking
+             : Phase::Idle);
   }
 };
 } // namespace pet

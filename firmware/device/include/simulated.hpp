@@ -18,6 +18,10 @@ struct Sim : Clock,
   std::array<uint8_t, chunkSize * 5> pcm{};
   std::string body;
   Frame last{};
+  Personality preferences = catalog[1];
+  uint32_t confirmed = 0;
+  Personality petProfile() const override { return preferences; }
+  uint32_t savedTurns() const override { return confirmed; }
   Request kind = Request::Hello;
   Action tap = Action::None;
   Hardware hardware() {

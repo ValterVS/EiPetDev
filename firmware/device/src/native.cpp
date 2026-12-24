@@ -56,6 +56,14 @@ int main() {
     out["state"] = d.view().label();
     out["reaction"] = d.view().reaction;
     out["emotion"] = d.view().emotion;
+    constexpr const char *faces[] = {"calm", "curious", "happy", "thoughtful",
+                                     "oops", "closed",  "side",  "wink"};
+    constexpr const char *motions[] = {"still", "float", "nod", "bounce",
+                                       "sparkle"};
+    constexpr const char *mascots[] = {"rebim", "tamu", "lumia", "ziper"};
+    out["face"] = faces[static_cast<unsigned>(d.view().look.face)];
+    out["motion"] = motions[static_cast<unsigned>(d.view().look.motion)];
+    out["mascot"] = mascots[static_cast<unsigned>(d.view().personality.mascot)];
     out["id"] = sim.id;
     if (cancels != sim.cancels)
       out["request"] = "cancel";

@@ -498,6 +498,101 @@
           }
         }
       }
+    },
+    "/api/v3/pet": {
+      "get": {
+        "summary": "Consultar preferências e vínculo",
+        "responses": {
+          "200": {
+            "description": "Perfil local após a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetProfile"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Substituir preferências sem alterar vínculo",
+        "requestBody": {
+          "required": true,
+          "description": "Perfil v1",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PetPreferences"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil local após a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetProfile"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Preferências inválidas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Formato inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Excluir apenas preferências",
+        "responses": {
+          "200": {
+            "description": "Perfil local após a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetProfile"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v3/pet/bond": {
+      "delete": {
+        "summary": "Zerar apenas o vínculo",
+        "responses": {
+          "200": {
+            "description": "Perfil local após a operação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PetProfile"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1160,6 +1255,113 @@
           "groups"
         ],
         "additionalProperties": false
+      },
+      "PetPreferences": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "name",
+          "mascot",
+          "scene",
+          "style",
+          "voice",
+          "celebration",
+          "energy",
+          "curiosity",
+          "humor",
+          "focus",
+          "warmth",
+          "boldness",
+          "frequency",
+          "intensity"
+        ],
+        "properties": {
+          "version": {
+            "const": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 _-]{0,19}$"
+          },
+          "mascot": {
+            "enum": ["rebim", "tamu", "lumia", "ziper"]
+          },
+          "scene": {
+            "enum": ["valley", "orbit", "studio", "lagoon"]
+          },
+          "style": {
+            "enum": ["pixel", "cartoon"]
+          },
+          "voice": {
+            "enum": ["auto", "text"]
+          },
+          "celebration": {
+            "enum": ["nod", "bounce", "sparkle"]
+          },
+          "energy": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "curiosity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "humor": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "focus": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "warmth": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "boldness": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "frequency": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "intensity": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        }
+      },
+      "PetProfile": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["preferences", "bond"],
+        "properties": {
+          "preferences": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PetPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bond": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
       }
     }
   }

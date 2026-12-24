@@ -29,6 +29,9 @@ type Event = {
   state: string;
   emotion: string;
   reaction: string;
+  motion: string;
+  face: string;
+  mascot: string;
 };
 
 test("contrato e escopo do laboratório", async () => {
@@ -38,7 +41,7 @@ test("contrato e escopo do laboratório", async () => {
     expect(r.status).toBe(401);
     expect(ajv.validate(contract.components.schemas.Failure, await r.json())).toBe(true);
   }
-  for (const path of ["v3/ideas", "v3/accounting", "v2/settings", "v2/history"]) {
+  for (const path of ["v3/pet", "v3/ideas", "v3/accounting", "v2/settings", "v2/history"]) {
     expect((await fetch(`http://127.0.0.1:8090/api/${path}`, { headers: auth })).status).toBe(403);
   }
   expect(
@@ -106,16 +109,23 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
     // Renderizador de teste: cenário SVG existente e estado vindo do processo C++.
     await page.goto("/");
     await expect(page.getByRole("status")).toHaveText("Em espera");
-    const screen = page.locator(".screen");
+
     const frame = await send("touch 60 210");
     expect(frame.state).toBe("Gravando");
+    await page.goto("/mascotes");
+    await page.getByRole("button", { name: "Escutando" }).click();
+    const screen = page.locator("figure").first();
+    await expect(screen.locator(".scene")).toHaveAttribute("data-id", frame.mascot);
+    await expect(screen.locator(".scene")).toHaveAttribute("data-face", frame.face);
+    await expect(screen.locator(".scene")).toHaveAttribute("data-motion", frame.motion);
     await screen.evaluate((el, event) => {
       const display = document.createElement("div");
       display.id = "device-frame";
       display.style.cssText =
-        "position:relative;width:320px;height:240px;background:#28263c;font: bold 13px system-ui;color:white";
+        "position:absolute;top:0;left:0;z-index:2;width:320px;height:240px;background:#28263c;font: bold 13px system-ui;color:white";
       const scene = el.querySelector("svg.scene")?.cloneNode(true) as SVGElement;
       scene.style.height = "176px";
+      scene.setAttribute("viewBox", "0 12 120 66");
       display.appendChild(scene);
       const status = document.createElement("div");
       status.style.cssText =
@@ -135,6 +145,10 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
       }
       document.body.appendChild(display);
     }, frame);
+    expect(await page.locator("#device-frame").boundingBox()).toMatchObject({
+      width: 320,
+      height: 240,
+    });
     await page.locator("#device-frame").screenshot({ path: "test-results/device.png" });
 
     const transcript = await exchange(await send("touch 60 210"));

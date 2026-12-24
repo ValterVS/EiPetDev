@@ -308,4 +308,64 @@ class StorageTest {
         assertThatThrownBy(pending::join).hasRootCauseInstanceOf(Problem.class);
         assertThatThrownBy(() -> ledger.detail(id)).isInstanceOf(Problem.class);
     }
+
+    private static final String PET =
+            """
+            {"version":1,"name":"Tamu","mascot":"tamu","scene":"valley","style":"cartoon",
+            "voice":"text","celebration":"bounce","energy":2,"curiosity":3,"humor":2,
+            "focus":1,"warmth":3,"boldness":1,"frequency":1,"intensity":2}
+            """;
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void petEditsDoNotRecordOperationsOrChangePrivacy() throws Exception {
+        var snapshot = ledger.accounting(0);
+        var revision = ledger.lock();
+        var path = "/api/v3/pet";
+        mvc.perform(put(path).contentType("application/json").content(PET))
+                .andExpect(status().isOk());
+        mvc.perform(get(path)).andExpect(jsonPath("$.preferences.name").value("Tamu"));
+        mvc.perform(delete(path + "/bond"))
+                .andExpect(jsonPath("$.bond").value(0))
+                .andExpect(jsonPath("$.preferences.style").value("cartoon"));
+        mvc.perform(delete(path)).andExpect(jsonPath("$.preferences").doesNotExist());
+        assertThat(ledger.lock()).isEqualTo(revision);
+        assertThat(ledger.accounting(0)).isEqualTo(snapshot);
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void petRejectsUnknownFieldsAndInvalidScalars() throws Exception {
+        for (String body :
+                java.util.List.of(
+                        PET.replace("Tamu", "<svg>"),
+                        PET.replace("tamu", "other"),
+                        PET.replace("valley", "https://example.org"),
+                        PET.replace("cartoon", "art"),
+                        PET.replace(":2", ":4"),
+                        PET.replace(":2", ":-1"),
+                        PET.replace(":2", ":1.5"),
+                        PET.replace(":2", ":\"1\""),
+                        PET.replace(":1", ":2"),
+                        PET.replace("}", ",\"bond\":4}"))) {
+            mvc.perform(put("/api/v3/pet").contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void petCountsSavedTurnsOnceAndFreezesWhenPrivate() throws Exception {
+        ledger.configure(true);
+        var path = "/api/v3/pet";
+        mvc.perform(delete(path + "/bond"));
+        UUID id = UUID.randomUUID();
+        operations.run(id, "simulated", "Ideia", "text", null);
+        assertThatThrownBy(() -> operations.run(id, "simulated", "Ideia", "text", null))
+                .isInstanceOf(Problem.class);
+        ledger.configure(false);
+        operations.run(UUID.randomUUID(), "simulated", "Privada", "text", null);
+        mvc.perform(get(path)).andExpect(jsonPath("$.bond").value(1));
+        mvc.perform(delete(path)).andExpect(jsonPath("$.bond").value(1));
+    }
 }

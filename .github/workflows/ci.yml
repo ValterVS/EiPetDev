@@ -1,9 +1,10 @@
 name: EiPetDev
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/esp32-device-integration]
   push:
-    branches: [feat/intelligence-voice-history, feat/esp32-device-integration]
+    branches:
+      [feat/intelligence-voice-history, feat/esp32-device-integration, feat/pet-personalities]
 
 permissions:
   contents: read
