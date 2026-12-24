@@ -79,6 +79,8 @@ jobs:
         run: pnpm build:api
       - name: Prontidão do PostgreSQL isolado
         run: POSTGRES_PASSWORD="$(openssl rand -hex 24)" docker compose up -d --wait --wait-timeout 90
-      - run: pnpm --filter web exec playwright install --with-deps chromium
-      - name: Contrato OpenAPI e simulador no Chromium
+      - run: pnpm --filter web exec playwright install --with-deps chromium webkit
+      - name: Contrato OpenAPI e simulador no Chromium, animações também no WebKit
+        env:
+          EIPET_WEBKIT: "1"
         run: pnpm e2e
