@@ -158,7 +158,8 @@ int main() {
     for (int i = 0; i < 5; i++)
       r.s.playChunk();
     r.d.tick();
-    assert(r.s.last.phase == Phase::Idle && r.s.remaining == 0);
+    assert(r.s.last.phase == Phase::Idle && r.s.remaining == 0 &&
+           r.s.sampleSum == 1);
   }
   std::cout << "14 cenarios nativos OK. Device=" << sizeof(Device)
             << " bytes, frame=" << sizeof(Frame) << " bytes\n";

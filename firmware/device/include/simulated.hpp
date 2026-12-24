@@ -62,13 +62,22 @@ struct Sim : Clock,
   }
   // Consumo de uma amostra de ensaio em blocos de 20 ms.
   size_t remaining = 0;
+  std::array<uint8_t, chunkSize * 5> playback{};
+  uint32_t sampleSum = 0;
   void playChunk() {
-    if (remaining >= chunkSize)
+    if (remaining >= chunkSize) {
+      for (size_t i = 0; i < chunkSize; ++i)
+        sampleSum += playback[playback.size() - remaining + i];
       remaining -= chunkSize;
+    }
     playing = remaining != 0;
   }
   bool play(const std::string &) override {
-    remaining = fixture ? pcm.size() : 0;
+    playback.fill(0);
+    if (fixture)
+      playback[1600] = 1;
+    sampleSum = 0;
+    remaining = fixture ? playback.size() : 0;
     playing = remaining != 0;
     return playing;
   }

@@ -15,7 +15,7 @@ const post = (path: string, data: string | Buffer, key = crypto.randomUUID()) =>
       "Idempotency-Key": key,
       "Content-Type": typeof data === "string" ? "application/json" : "application/octet-stream",
     },
-    body:typeof data==="string"?data:new Uint8Array(data),
+    body: typeof data === "string" ? data : new Uint8Array(data),
     redirect: "error",
   });
 const ajv = new Ajv();
@@ -23,6 +23,9 @@ type Event = {
   id: number;
   request?: "hello" | "turns" | "audio" | "cancel";
   body: string;
+  primary: string;
+  wifi: boolean;
+  muted: boolean;
   state: string;
   emotion: string;
   reaction: string;
@@ -53,11 +56,11 @@ test("contrato e escopo do laboratório", async () => {
   for (const n of [3198, 3201, 960002])
     expect((await post("/audio", Buffer.alloc(n))).status).toBe(422);
 });
-test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async () => {
+test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async ({ page }) => {
   const child = spawn(
     `../../firmware/device/.pio/emulator${process.platform === "win32" ? ".exe" : ""}`,
     [],
-    { env: { NODE_ENV:"test", PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } },
+    { env: { NODE_ENV: "test", PATH: process.env.PATH, SystemRoot: process.env.SystemRoot } },
   );
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   async function send(event: string): Promise<Event> {
@@ -100,8 +103,41 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
     expect((await exchange(await send("boot"))).next.state).toBe("Em espera");
     const first = await exchange(await send("text Organizar tarefas de programadores"));
     expect(first.next.reaction).toBe(first.value.reaction);
-    expect((await send("record")).state).toBe("Gravando");
-    const transcript = await exchange(await send("stop"));
+    // Renderizador de teste: cenário SVG existente e estado vindo do processo C++.
+    await page.goto("/");
+    await expect(page.getByRole("status")).toHaveText("Em espera");
+    const screen = page.locator(".screen");
+    const frame = await send("touch 60 210");
+    expect(frame.state).toBe("Gravando");
+    await screen.evaluate((el, event) => {
+      const display = document.createElement("div");
+      display.id = "device-frame";
+      display.style.cssText =
+        "position:relative;width:320px;height:240px;background:#28263c;font: bold 13px system-ui;color:white";
+      const scene = el.querySelector("svg.scene")?.cloneNode(true) as SVGElement;
+      scene.style.height = "176px";
+      display.appendChild(scene);
+      const status = document.createElement("div");
+      status.style.cssText =
+        "position:absolute;top:8px;left:10px;color:#24223a;background:white;border-radius:12px;padding:4px 10px";
+      status.textContent = [event.state, event.wifi ? "Wi-Fi" : "Offline"].join(" · ");
+      display.appendChild(status);
+      for (const [i, label] of [
+        event.primary,
+        "Cancelar",
+        event.muted ? "Mudo" : "Som",
+        "Rede",
+      ].entries()) {
+        const button = document.createElement("button");
+        button.style.cssText = `position:absolute;top:184px;left:${[8, 120, 208, 264][i]}px;width:${[104, 80, 48, 48][i]}px;height:48px;border-radius:10px;background:${i === 0 ? "#b72f46" : "#514b72"}`;
+        button.textContent = label;
+        display.appendChild(button);
+      }
+      document.body.appendChild(display);
+    }, frame);
+    await page.locator("#device-frame").screenshot({ path: "test-results/device.png" });
+
+    const transcript = await exchange(await send("touch 60 210"));
     expect(transcript.next.request).toBe("turns");
     const second = await exchange(transcript.next);
     expect(second.value.handle).toBe(first.value.handle);

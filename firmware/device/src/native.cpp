@@ -15,7 +15,14 @@ int main() {
       d.tick();
     } else if (line == "new")
       d.newIdea();
-    else if (line == "record" || line == "stop")
+    else if (line.rfind("touch ", 0) == 0) {
+      int x, y;
+      std::istringstream in(line.substr(6));
+      if (!(in >> x >> y))
+        return 2;
+      sim.tap = Frame::hit(x, y);
+      d.tick();
+    } else if (line == "record" || line == "stop")
       d.act(Action::Primary);
     else if (line == "cancel")
       d.act(Action::Cancel);
@@ -43,6 +50,9 @@ int main() {
     } else
       return 2;
     DynamicJsonDocument out(32768);
+    out["primary"] = d.view().primary();
+    out["wifi"] = d.view().wifi;
+    out["muted"] = d.view().muted;
     out["state"] = d.view().label();
     out["reaction"] = d.view().reaction;
     out["emotion"] = d.view().emotion;
