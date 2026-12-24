@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Estúdio de mascotes</title>
+  <rect width="32" height="32" rx="9" fill="#6344d9"/>
+  <path fill="#ffca5a" d="M14 4h4v4h-4z"/>
+  <path fill="#fff" d="M15 8h2v3h7v2h2v10h-2v2H8v-2H6V13h2v-2h7z"/>
+  <path fill="#292441" d="M10 15h3v4h-3zM19 15h3v4h-3zM14 20h4v2h-4z"/>
+</svg>

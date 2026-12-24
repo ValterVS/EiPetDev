@@ -1,0 +1,242 @@
+.transport,
+.tabs,
+.playing,
+.galleryTitle,
+.swatches,
+.swatches span,
+.galleryTitle h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.transport {
+  flex-wrap: wrap;
+}
+.transport .restart:last-child {
+  background: #6344d9;
+  color: white;
+  border-color: #6344d9;
+}
+.transport .restart:first-of-type {
+  width: 41px;
+  padding: 0;
+}
+.playing {
+  font-weight: 720;
+  font-size: 13px;
+  margin-right: 8px;
+}
+.playing i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--track);
+}
+.playing[data-live="true"] i {
+  background: #19aa79;
+  box-shadow: 0 0 0 4px #19aa7920;
+}
+.tabs {
+  margin: 0 auto 20px;
+  width: fit-content;
+  background: var(--card);
+  border-radius: 12px;
+  box-shadow: 0 2px 5px #2013410c;
+  gap: 0;
+  padding: 4px;
+}
+.tabs button,
+.exhibit figcaption button,
+.galleryTitle button {
+  font-size: 13px;
+  padding: 9px 14px;
+  border-radius: 9px;
+  color: var(--muted);
+}
+.tabs button[aria-pressed="true"],
+.exhibit figcaption button[aria-pressed="true"],
+.galleryTitle button[aria-pressed="true"] {
+  background: #6344d9;
+  color: white;
+}
+.exhibit .preview {
+  padding-block: 22px;
+}
+.exhibit .preview p {
+  margin: 22px 0 15px;
+}
+.exhibit figcaption {
+  margin-bottom: 12px;
+  min-height: 35px;
+}
+.exhibit figcaption button {
+  font-size: 15px;
+  color: var(--ink);
+  padding: 6px 11px;
+  border: 1px solid var(--dots);
+  background: var(--card);
+}
+.exhibit figcaption button:hover,
+.tabs button:hover,
+.galleryTitle button:hover {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.exhibit .petForm {
+  gap: 13px;
+}
+.galleryTitle {
+  justify-content: space-between;
+  margin: 24px 0 13px;
+}
+.galleryTitle small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.galleryTitle button {
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.roster {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.portrait {
+  position: relative;
+}
+.choose {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  font-size: 15px;
+}
+.choose svg {
+  width: min(86px, 80%);
+  height: 80px;
+}
+.choose[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--accent);
+  border-color: transparent;
+  background: var(--hover);
+}
+.choose:hover {
+  border-color: var(--accent);
+}
+.starPet {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: var(--muted);
+  height: 36px;
+  width: 36px;
+  border-radius: 50%;
+}
+.starPet:hover {
+  background: var(--hover);
+}
+.starPet[aria-pressed="true"] {
+  color: var(--danger);
+}
+.starPet[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.exhibit .legend {
+  margin: 14px 0 24px;
+}
+.notes {
+  display: flex;
+  gap: 18px;
+}
+.sheet {
+  flex: 1;
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+.sheet h2 small,
+.sheet dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.sheet p {
+  margin-top: 6px;
+}
+.sheet dl {
+  display: grid;
+  grid-template-columns: 115px 1fr;
+  gap: 9px;
+}
+.sheet dd {
+  margin: 0;
+}
+.swatches {
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-family: monospace;
+}
+.swatches i {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--track);
+  border-radius: 6px;
+}
+@media (max-width: 1000px) {
+  .roster {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .roster {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .notes {
+    display: block;
+  }
+  .sheet dl {
+    grid-template-columns: 100px 1fr;
+  }
+  .exhibit .tabs button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .portrait .choose {
+    padding: 23px 4px 8px;
+  }
+  .choose svg {
+    height: 68px;
+  }
+  .starPet {
+    top: -2px;
+    right: 0;
+  }
+  .starPet svg {
+    width: 16px;
+  }
+  .exhibit figcaption small {
+    font-size: 11px;
+  }
+  .exhibit .tabs svg {
+    display: none;
+  }
+  .playing {
+    font-size: 12px;
+  }
+  .transport .restart {
+    padding: 8px;
+  }
+  .transport {
+    gap: 6px;
+  }
+}
+@media (max-width: 380px) {
+  .roster {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

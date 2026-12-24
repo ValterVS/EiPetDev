@@ -168,7 +168,9 @@ function Signal({ state, motion }: Pose) {
     return (
       <>
         <rect x="77" y="20" width="22" height="11" rx="5" fill="white" />
-        <path fill="#46346f" d="M81 24h3v3h-3zM87 24h3v3h-3zM93 24h3v3h-3z" />
+        {[81, 87, 93].map((x) => (
+          <rect key={x} className="dot" fill="#46346f" x={x} y="24" width="3" height="3" />
+        ))}
       </>
     );
   if (state === "error")
@@ -178,13 +180,40 @@ function Signal({ state, motion }: Pose) {
         <path fill="white" d="M88 26h2v6h-2zM88 33h2v2h-2z" />
       </>
     );
+  if (state === "offline")
+    return (
+      <g stroke="#514d67" strokeWidth="2" fill="none">
+        <circle fill="white" cx="92" cy="28" r="9" />
+        <path d="M86 26Q92 20 98 26M89 29Q92 26 95 29M91 32h2M85 21l14 14" />
+      </g>
+    );
   if (state === "sleep")
     return <path stroke="#41335e" strokeWidth="2" fill="none" d="M84 35h5l-5 5h5m1-15h7l-7 7h7" />;
   return null;
 }
-export function Scene({ pet, look }: { pet: Preferences; look: Pose }) {
+export function Scene({
+  pet,
+  look,
+  speed = 1,
+  automatic = false,
+}: {
+  pet: Preferences;
+  look: Pose;
+  speed?: number;
+  automatic?: boolean;
+}) {
   const pixel = pet.style === "pixel";
-  const motion = pet.intensity === 0 ? "still" : look.motion;
+  const rest =
+    look.state === "error"
+      ? "shake"
+      : look.state === "sleep"
+        ? "sleep"
+        : look.state === "offline"
+          ? "dim"
+          : "breathe";
+  const motion =
+    pet.intensity === 0 ? "still" : automatic && look.motion === "still" ? rest : look.motion;
+  const beat = (1.65 - pet.energy * 0.27) / speed;
   return (
     <svg
       className="scene"
@@ -201,19 +230,28 @@ export function Scene({ pet, look }: { pet: Preferences; look: Pose }) {
       style={
         {
           "--lift": `-${pet.intensity * 2}px`,
-          "--tempo": `${1.65 - pet.energy * 0.27}s`,
+          "--tempo": `${beat}s`,
+          "--scale": 1 + pet.intensity * 0.016,
+          "--squash": 1 - pet.intensity * 0.028,
+          "--gaze": `${pet.intensity * 0.85}px`,
           "--tilt": `${pet.intensity * 2}deg`,
         } as CSSProperties
       }
     >
       <Backdrop scene={pet.scene} />
-      <ellipse cx="60" cy="75" rx="23" ry="4" fill="#34205a" opacity=".25" />
+      <ellipse className="ground" cx="60" cy="75" rx="23" ry="4" fill="#34205a" opacity=".25" />
       <g transform="translate(60 50)">
-        <g className="actor">
-          <Character id={pet.mascot} pixel={pixel} pose={look} />
+        <g className="stance">
+          <g className="actor">
+            <g className="pulse">
+              <Character id={pet.mascot} pixel={pixel} pose={look} />
+            </g>
+          </g>
         </g>
       </g>
-      <Signal {...look} />
+      <g className="cue">
+        <Signal {...look} />
+      </g>
     </svg>
   );
 }

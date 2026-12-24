@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "@fontsource-variable/manrope";
 import "./globals.css";
+import "./motion.css";
 
 export const metadata: Metadata = {
   title: "Simulador • EiPetDev",
