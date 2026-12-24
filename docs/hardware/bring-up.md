@@ -1,17 +1,55 @@
-# Roteiro de bancada — PENDING_HARDWARE
+# Primeiro laboratório LCDWIKI ES3C28P
 
-Executar somente depois da chegada e identificação da placa. **Não usar o binário genérico.** Tratar cada item como uma verificação independente. Parar ao encontrar divergência. Registrar revisão, fonte, evidência, versão do software, resultado e pendências.
+**PENDING_HARDWARE · placa recebida, homologação física não iniciada.** Não houve gravação nesta entrega, conexão de bateria ou uso de fios. Este roteiro não executa ações automaticamente. Não usar Upload, Debug, Erase, gravação de filesystem ou ferramentas externas de flash. O firmware de fábrica deve permanecer intacto.
 
-1. Fotografar frente e verso, etiquetas e marcações dos componentes. Comparar SKU, revisão e variante de alto-falante com o pedido e a [hipótese de família](hipoteses.md).
-2. Obter esquema, datasheets, exemplo e binário de recuperação do fabricante para a revisão exata. Identificar display, touch, backlight, USB nativo ou ponte, codec, microfone, amplificador e alimentação.
-3. Confirmar pinagem por sinal e direção, tensões, compartilhamento de barramentos, boot, reset, flash, PSRAM e pinos reservados. Não transferir endereços I²C ou formato I²S de outras placas.
-4. Verificar tensão, corrente, polaridade e cabo de dados antes de energizar. Evitar fontes simultâneas sem confirmação. Conservar a demonstração de fábrica.
-5. Comparar portas antes e depois da conexão com `pio device list`. No macOS usar `system_profiler SPUSBDataType` e no Windows `Get-PnpDevice -PresentOnly -Class Ports`. Conferir VID/PID, permissões, cabo e processos que ocupam a porta. Instalar somente drivers oficiais da ponte identificada. Usar a velocidade serial informada pelo fabricante.
-6. Identificar chip e revisão, capacidade e modo de flash e PSRAM por documentação e diagnóstico de leitura compatível. Não alterar eFuses, proteções, partições ou firmware de fábrica nesta inspeção.
-7. Só após confirmar o perfil e recuperar uma cópia de segurança, criar alvo separado revisado com parâmetros verificados. Primeiro diagnóstico serial mínimo. Avançar somente se alimentação, reinício e memória estiverem estáveis.
-8. Tela com cores sólidas, orientação paisagem e limites 320 × 240. Depois validar toque nos quatro cantos, transformação de coordenadas, botões e cancelamento.
-9. Wi-Fi em rede confiável de teste. Validar provisionamento reversível, perda, reconexão e esquecimento. Testar hotspot separadamente. Não expor a API do computador.
-10. Microfone com amostra de teste consentida, taxa, canais, ganho, ruído, duração e descarte. Monitorar heap, fragmentação, pilha e perda de blocos. Nenhuma gravação permanente.
-11. Confirmar impedância, amplificação, mute e níveis seguros. Testar o alto-falante com arquivo local de referência em volume mínimo, depois interrupção e sincronismo.
-12. Após validar transporte autenticado com TLS, integrar ao backend simulado. Conferir duplicação, reinício, privacidade, cancelamento e custo zero.
-13. Somente após autorização separada, homologar provedor real, tarifas, reservas e TTS escolhido. Não inferir homologação física a partir de builds ou capturas.
+## Inspeção inicial, quando autorizada
+
+Antes de energizar, fotografe os dois lados, serigrafia, revisão, marcação de componentes e conectores. Compare com o [registro da LCDWIKI](hipoteses.md). Pare se houver danos, dúvida de identificação, cheiro, aquecimento, consumo anormal ou reinícios. Desconecte o USB antes de manipular a placa.
+
+1. **USB-C.** Deixe a placa sobre superfície seca e não condutiva. Use apenas um cabo USB-C de dados conectado ao computador. Sem bateria, fios, cartão, alto-falante adicional, hub alimentado ou segunda fonte. Faça a primeira leitura de portas abaixo antes de conectar e repita depois.
+2. **Enumeração.** No Terminal do MacBook Apple Silicon, com o ambiente [PlatformIO](../../firmware/device/README.md) ativado, compare os resultados das três consultas.
+
+   ```sh
+   system_profiler SPUSBDataType
+   find /dev -name 'cu.*' -print
+   pio device list
+   ```
+
+3. **Identificação no macOS.** Anote somente modelo, porta nova e VID/PID. Um nome como `/dev/cu.usbmodem…` é uma possibilidade. Confirme desconectando e reconectando. Se não houver diferença, teste outro cabo de dados ou porta e verifique permissões USB do Mac. Não instale drivers aleatórios, não pressione BOOT e não tente forçar o modo de download. No Windows, compare `Get-PnpDevice -PresentOnly -Class Ports` e `pio device list`.
+4. **Monitor serial.** Confira a taxa documentada do firmware instalado. A velocidade 115200 é a deste laboratório, sem garantia para o software de fábrica. Feche outros monitores e use a porta efetivamente identificada. Execute uma linha por vez no Mac. Informe a porta e a taxa ao executar cada `read`. Se `lsof` indicar a porta em uso, pare antes de abrir o monitor. A abertura pode causar reenumeração ou reset. Não envie comandos à demonstração.
+
+   ```sh
+   read -r PORTA
+   read -r TAXA
+   lsof "$PORTA"
+   pio device monitor --port "$PORTA" --baud "$TAXA" --dtr 0 --rts 0
+   ```
+
+   Saia com Ctrl+C. No PowerShell use `$porta = Read-Host 'Porta COM'` e `$taxa = Read-Host 'Taxa'`, depois `pio device monitor --port $porta --baud $taxa --dtr 0 --rts 0`.
+5. **Boot de fábrica.** Observe a demonstração e eventuais mensagens de reset, brownout ou falha de memória. Silêncio na serial não prova defeito. Não publique identificadores, redes, logs brutos ou credenciais.
+6. **Diagnóstico passivo.** Registre apenas os dados já expostos pelo boot. Não modifique eFuses, partições, segurança, periféricos ou armazenamento. Desligue pelo USB e encerre aqui a primeira inspeção.
+
+## Barreira antes de qualquer gravação
+
+O projeto bloqueia os dois alvos S3. O manifesto genérico não descreve a placa entregue. Para uma liberação futura, exigir confirmação da revisão e dos sinais na unidade, método confiável de backup e recuperação do firmware de fábrica, memória, modo de boot e plano de partições verificados, revisão de segurança e autorização específica do proprietário. Não há instrução de desbloqueio nesta entrega.
+
+## Laboratório futuro, somente depois da liberação e instalação autorizadas
+
+O alvo `es3c28p_lab` tem comandos ASCII por linha na serial USB a 115200. Inicializa apenas o console e imprime diagnóstico. Não há toque, tela, rádio, áudio ou conexão automática com servidores no boot. Não enviar esses comandos ao software de fábrica.
+
+- `info` reapresenta as capacidades documentais e as leituras do S3, incluindo revisão do silício, núcleos, flash, PSRAM disponível e heap. A revisão do silício difere da revisão da PCB. Comparar com os documentos antes de prosseguir. Parar caso a memória ou o chip não coincidam.
+- `back` encerra o teste e volta ao diagnóstico. `off` desliga o backlight e encerra a leitura e o rádio. Após 60 s de teste o laboratório volta à espera. A tela pode continuar inicializada. Para retornar ao estado elétrico inicial, desconectar o USB. Nenhum parâmetro de teste é salvo.
+- Erros detectados encerram o teste e aparecem na serial. Se o LCD estiver ativo, uma tela de erro indica o retorno. Um painel sem resposta exige inspeção visual. Uma chamada de desenho bem-sucedida não comprova imagem física.
+
+7. **Display.** Após `info`, envie `lcd`. Confira borda branca contínua, seta de topo, cantos 1 a 4 no sentido horário, 320 × 240 em paisagem. `rotate` alterna as duas orientações paisagem. `rgb` mostra barras vermelha, verde, azul, branca e preta com moldura amarela. Verifique inversão, cores, corte e cintilação. `dim` e `bright` usam 32/255 e 160/255, com 96/255 ao abrir. Use `back` e `off` ao encerrar.
+8. **Touch.** `touch` pode ser usado só com a serial ou após `lcd`. Compare coordenadas brutas e lógicas. Toque e solte os quatro alvos em sequência. O teste de calibração exige acerto a até 16 pixels por eixo nos centros (22,22), (297,22), (297,217), (22,217). Verifique a indicação 4/4. Teste dois contatos apenas se disponíveis. VOLTAR aceita um toque único em x de 104 a 215 e y de 178 a 225. Use `back` se o sensor falhar. Repita após `rotate`. Não há correção automática nem persistência dos desvios.
+9. **Wi-Fi.** Após `off`, use `wifi` em ambiente permitido. A varredura passiva assíncrona imprime só a quantidade de redes. Zero é um resultado possível. Não solicita senha, não faz associação nem chama a API. O teste desliga o rádio ao terminar, em erro, por `back` ou após 12 s. Associação e alcance continuam pendentes.
+
+## Etapas posteriores sem implementação neste laboratório
+
+10. **Microfone.** Confirmar encapsulamento, alimentação, ES8311, compartilhamento de I²C, relógios I²S e ganho antes de um ensaio consentido em RAM. Descartar o sinal.
+11. **Alto-falante.** Resolver a divergência de U6, confirmar o circuito, impedância e potência. Somente com instruções e autorização separadas, iniciar com saída silenciada e sinal conhecido em nível mínimo.
+12. **MicroSD.** Confirmar interface, tensão e linhas de boot. Em ensaio futuro, usar cartão de teste e somente leitura, sem formatação.
+13. **Backend simulado.** Primeiro validar `pnpm device` no computador. Só após transporte TLS autenticado e escopo restrito haverá ligação de bancada. Não expor a API atual à LAN. Conferir reconexão, cancelamento, idempotência, privacidade e ausência de custos.
+
+Para cada item anote data, revisão, fonte, versão do binário, resultado esperado, observação, evidência sanitizada e decisão de prosseguir ou parar.

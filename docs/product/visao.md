@@ -18,6 +18,6 @@ Em **Ideias salvas**, filtre por etapa ou pesquise por título, descrição e ob
 
 O proprietário relatou homologação no Windows da conversa, profundidade das respostas, transcrição, memória e controles financeiros da etapa anterior. O emulador atual apresenta o mesmo ciclo de ideia e reação usando exclusivamente dados simulados. O toque inicia e encerra a escuta. O quadro lógico indica estado, rede, cancelamento e mudo. A voz nativa continua exclusiva do navegador. A operação física com Wi-Fi residencial, hotspot e backend hospedado permanece futura.
 
-## Etapa 04.1
+## Etapa 04.2
 
-A pessoa escolhe entre doze [mascotes provisórios](mascotes.md), dá um nome ao companheiro e experimenta dois estilos no estúdio. Pode comparar um par em movimento e marcar favoritos no navegador. O ritmo visual e as reações locais variam conforme a personalidade. O mesmo assistente de ideias cuida de todas as conversas. A personalização preserva a análise, a fala gerada, o histórico e o orçamento. O vínculo cresce apenas com trocas salvas, sem prazos, perdas por ausência ou funções bloqueadas.
+O estúdio destaca Debug, Mouse, Code e Fox em cartoon 2D. A pessoa pode escolher entre doze [mascotes provisórios](mascotes.md) e dar um nome ao companheiro. Pode comparar um par em movimento e marcar favoritos no navegador. O ritmo visual e as reações locais variam conforme a personalidade. O mesmo assistente de ideias cuida de todas as conversas. A personalização preserva a análise, a fala gerada, o histórico e o orçamento. O vínculo cresce apenas com trocas salvas, sem prazos, perdas por ausência ou funções bloqueadas.
