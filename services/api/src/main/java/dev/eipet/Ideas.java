@@ -197,6 +197,9 @@ where idea_id=? order by turn desc limit 3
         if (save)
             try {
                 var memory = mapper.writeValueAsString(idea.memory());
+                db.update(
+                        "update local_profile set bond=least(bond+1,1000000) where id=1 and"
+                            + " history_enabled");
                 var stamp = java.sql.Timestamp.from(now);
                 if (prior == null)
                     db.update(
