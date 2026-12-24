@@ -117,3 +117,43 @@ test("v3 valida conversa, conflito, contabilidade e origem da porta web", async 
     (await request.delete(`${route}/ideas/${body.idea.id}?version=1&confirm=DELETE`)).status(),
   ).toBe(204);
 });
+
+test("v3 perfil local valida gravação, leitura e exclusões sem lançar operações", async ({
+  request,
+}) => {
+  const check = new Ajv();
+  for (const [name, schema] of Object.entries(v3.components.schemas))
+    check.addSchema(schema, `#/components/schemas/${name}`);
+  const route = `${base}/api/v3/pet`;
+  const ledger = async () => (await request.get(`${base}/api/v3/accounting`)).json();
+  const before = await ledger();
+  const data = {
+    version: 1,
+    name: "Lua",
+    mascot: "lumia",
+    style: "pixel",
+    scene: "orbit",
+    celebration: "nod",
+    voice: "text",
+    energy: 2,
+    curiosity: 1,
+    humor: 2,
+    focus: 2,
+    warmth: 2,
+    boldness: 2,
+    frequency: 3,
+    intensity: 0,
+  };
+  expect(check.validate("#/components/schemas/PetPreferences", data)).toBe(true);
+  for (const r of [
+    await request.put(route, { data }),
+    await request.get(route),
+    await request.delete(`${route}/bond`),
+    await request.delete(route),
+  ]) {
+    expect(r.status()).toBe(200);
+    expect(check.validate("#/components/schemas/PetProfile", await r.json())).toBe(true);
+  }
+  expect((await request.put(route, { data: { ...data, bond: 5 } })).status()).toBe(400);
+  expect(await ledger()).toEqual(before);
+});

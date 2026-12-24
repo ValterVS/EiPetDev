@@ -25,7 +25,10 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Conversation, money, Saved } from "./history";
 import { type Device, labels } from "./machine";
+import type { Pose, Preferences } from "./pet";
+import { PetSettings } from "./pet-settings";
 import { Scene } from "./scene";
+import { usePose } from "./use-pet";
 import { useSimulator } from "./use-simulator";
 
 // Perfil lógico em paisagem. Ainda não homologado em bancada.
@@ -56,11 +59,11 @@ function Switch({ active, change, label }: { active: boolean; change: () => void
     />
   );
 }
-function Screen({ device }: { device: Device }) {
+function Screen({ device, pet, look }: { device: Device; pet: Preferences; look: Pose }) {
   return (
     <div className="case" data-phase={device.phase} data-reaction={device.reply?.reaction}>
       <div className="screen" style={{ aspectRatio: `${viewport.width}/${viewport.height}` }}>
-        <Scene device={device} />
+        <Scene pet={pet} look={look} />
         <div className="hud">
           <span role="status" className="phase">
             <i />
@@ -74,7 +77,7 @@ function Screen({ device }: { device: Device }) {
       </div>
       <div aria-hidden="true" className="bezel">
         <i />
-        EiPet
+        {pet.name || "EiPet"}
         <span />
       </div>
     </div>
@@ -84,6 +87,7 @@ export default function Panel() {
   const {
     device,
     history,
+    profile,
     connected,
     send,
     caps,
@@ -102,6 +106,7 @@ export default function Panel() {
   const input = useRef<HTMLTextAreaElement>(null);
   const [dark, setDark] = useState<boolean>();
   const [reduced, setReduced] = useState(false);
+  const look = usePose(profile.pet, device, reduced, connected, !!thread);
   const [actual, setActual] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [cleared, setCleared] = useState(0);
@@ -211,7 +216,7 @@ export default function Panel() {
                 {expanded ? <Minimize /> : <Maximize />}
               </button>
             </div>
-            <Screen device={device} />
+            <Screen device={device} look={look} pet={profile.pet} />
             <div className="ideaTools">
               <button type="button" disabled={locked} onClick={() => open()}>
                 ＋ Nova ideia
@@ -334,7 +339,7 @@ export default function Panel() {
                   <p>Desative o modo offline para falar.</p>
                 ) : reply ? (
                   <p className="answer" key={thread?.items.at(-1)?.id}>
-                    <strong>EiPet</strong> <span>{reply.speech}</span>
+                    <strong>{profile.pet.name || "EiPet"}</strong> <span>{reply.speech}</span>
                   </p>
                 ) : null}
               </div>
@@ -391,6 +396,7 @@ export default function Panel() {
             </section>
           </aside>
         </div>
+        <PetSettings profile={profile} saving={saving} />
         {thread && <Conversation thread={thread} />}
         <Saved
           processing={phase === "thinking" || phase === "transcribing"}

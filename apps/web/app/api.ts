@@ -1,7 +1,7 @@
 import Ajv from "ajv/dist/2020";
 import contract from "../../../packages/contracts/openapi.v2.json";
-
 import conversations from "../../../packages/contracts/openapi.v3.json";
+import type { Preferences } from "./pet";
 export type Memory = Record<
   keyof typeof conversations.components.schemas.Memory.properties,
   string
@@ -78,6 +78,7 @@ export type Accounting = {
   }[];
 };
 type Responses = {
+  PetProfile: { preferences: Preferences | null; bond: number };
   Accounting: Accounting;
   Capabilities: Capabilities;
   Settings: { historyEnabled: boolean };
@@ -107,7 +108,11 @@ export async function api<K extends keyof Responses>(
   key: K,
   opts: RequestInit = {},
 ): Promise<Responses[K]> {
-  const modern = path.startsWith("/ideas") || path === "/turns" || path === "/accounting";
+  const modern =
+    path.startsWith("/pet") ||
+    path.startsWith("/ideas") ||
+    path === "/turns" ||
+    path === "/accounting";
   const response = await fetch(base + (modern ? "/v3" : "/v2") + path, {
     cache: "no-store",
     ...opts,

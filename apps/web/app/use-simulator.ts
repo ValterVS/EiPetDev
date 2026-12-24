@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import { ApiError, api, type Capabilities, operation, type Thread } from "./api";
 import { type Device, type Event, initial, labels, transition } from "./machine";
+import { usePet } from "./use-pet";
 import { browserSpeech, type Capture, capture } from "./voice";
 
 type Entry = { id: number; time: string; message: string };
@@ -47,6 +48,8 @@ export function useSimulator() {
   }, []);
   const offline = device.phase === "offline";
   const booting = device.phase === "booting";
+  const profile = usePet(!offline && connected === true, refresh);
+  const silent = muted || profile.pet.voice === "text";
   const playback = device.phase === "speaking" || device.phase === "preparing";
   const volumeRef = useRef(volume);
   useEffect(() => {
@@ -165,8 +168,8 @@ export function useSimulator() {
 
   useEffect(() => {
     if (playback && device.reply)
-      return browserSpeech.play(device.reply.speech, muted ? 0 : volumeRef.current, send);
-  }, [device.reply, playback, muted, send]);
+      return browserSpeech.play(device.reply.speech, silent ? 0 : volumeRef.current, send);
+  }, [device.reply, playback, silent, send]);
 
   function record() {
     if (recording.current && device.phase === "recording") {
@@ -181,6 +184,7 @@ export function useSimulator() {
   return {
     device,
     history,
+    profile,
     connected: booting ? null : connected,
     caps,
     send,
