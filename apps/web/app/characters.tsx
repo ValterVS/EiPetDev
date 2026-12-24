@@ -4,14 +4,11 @@ const ink = "#292441",
   cream = "#fff8de",
   gold = "#ffcb53",
   foam = "#6ff6db";
-const palettes = {
-  rebim: ["#e8f6ff", "#89add9", "#ff8659"],
-  tamu: ["#ffb057", "#cb6040", "#42ca93"],
-  lumia: ["#c3a0ff", "#8660d3", "#ffcc62"],
-  ziper: ["#b0ed70", "#47bd8f", "#9a87ff"],
-};
-// Coordenadas locais. As quatro silhuetas compartilham apenas as âncoras da face.
-function Pixel({ id }: { id: Mascot }) {
+
+import { type FirstFour, Newcomer, palettes } from "./newcomers";
+
+// Coordenadas locais. As silhuetas compartilham apenas as âncoras da face.
+function Pixel({ id }: { id: FirstFour }) {
   const [coat, shade, mark] = palettes[id];
   if (id === "rebim")
     return (
@@ -49,7 +46,7 @@ function Pixel({ id }: { id: Mascot }) {
           stroke="none"
           d="M-18 2h7v2h5V1h3v-2h6v2h3v3h5V2h7v4h-4v2h-5v2H-9V8h-5V6h-4z"
         />
-        <path fill={mark} d="M-1-15v-5h3v-3h7v5H6v3z" />
+        <path className="tuft" fill={mark} d="M-1-15v-5h3v-3h7v5H6v3z" />
       </>
     );
   if (id === "lumia")
@@ -84,7 +81,7 @@ function Pixel({ id }: { id: Mascot }) {
     </>
   );
 }
-function Cartoon({ id }: { id: Mascot }) {
+function Cartoon({ id }: { id: FirstFour }) {
   const [coat, shade, mark] = palettes[id];
   switch (id) {
     case "rebim":
@@ -97,7 +94,7 @@ function Cartoon({ id }: { id: Mascot }) {
           {[-1, 1].map((k) => (
             <g key={k} transform={`scale(${k} 1)`}>
               <rect x="14" y="-7" rx="3" width="9" height="13" fill={mark} />
-              <path fill={coat} d="M12 11C19 6 20 18 15 19Q10 19 12 11Z" />
+              <path className="frill" fill={coat} d="M12 11C19 6 20 18 15 19Q10 19 12 11Z" />
             </g>
           ))}
           <rect x="-19" y="-16" width="38" height="28" rx="11" fill={coat} />
@@ -125,7 +122,7 @@ function Cartoon({ id }: { id: Mascot }) {
           ))}
           <path fill={coat} d="M-16-5C-14-20 14-20 16-5C27 10 12 12 0 12S-27 10-16-5Z" />
           <path fill={cream} stroke="none" d="M-18 3C-10 8-6-3 0-1S10 8 18 3Q18 11 0 11T-18 3" />
-          <path fill={mark} d="M-1-15Q0-24 10-24Q10-15-1-15Z" />
+          <path className="tuft" fill={mark} d="M-1-15Q0-24 10-24Q10-15-1-15Z" />
           <path fill="none" d="M-2-15l-3-4" />
         </>
       );
@@ -138,7 +135,7 @@ function Cartoon({ id }: { id: Mascot }) {
           {[-1, 1].map((k) => (
             <g key={k} transform={`scale(${k} 1)`}>
               <path fill={gold} d="M6-11Q6-18 15-25Q12-17 15-9Z" />
-              <path fill={coat} d="M11-5Q20-6 27-15Q29-7 23-2L26 0Q21 8 12 5Z" />
+              <path className="frill" fill={coat} d="M11-5Q20-6 27-15Q29-7 23-2L26 0Q21 8 12 5Z" />
               <path stroke={shade} d="M15 0l6-3" />
               <ellipse fill={shade} cx="8" cy="20" rx="5" ry="3" />
             </g>
@@ -165,7 +162,7 @@ function Cartoon({ id }: { id: Mascot }) {
           <rect x="-24" y="-6" rx="4" width="8" height="14" fill={mark} />
           <rect x="16" y="-6" rx="4" width="8" height="14" fill={mark} />
           <path fill="none" d="M-5 10l3 2-3 2M1 14h4" />
-          <path fill={gold} d="M6-21H13L8-16H11L2-8L5-15H2Z" />
+          <path className="tuft" fill={gold} d="M6-21H13L8-16H11L2-8L5-15H2Z" />
         </>
       );
   }
@@ -176,34 +173,54 @@ function Expression({ id, pose }: { id: Mascot; pose: Pose }) {
   const smile = face === "happy";
   return (
     <g fill={line} stroke={line} strokeWidth="1.6">
-      <g className="eyes" transform={face === "side" ? "translate(2 -1)" : undefined}>
-        {[-1, 1].map((k) => (
-          <g key={k} transform={`translate(${7 * k} -2) scale(${k} 1)`}>
-            {face === "closed" || (face === "wink" && k === 1) ? (
-              <path d="M-2 1h4" />
-            ) : face === "oops" ? (
-              <path
-                fill="none"
-                d={
-                  {
-                    rebim: "M-2-2l4 4m0-4l-4 4",
-                    tamu: "M-2 0l4-2m-4 2 4 2",
-                    lumia: "M-2-1l2 3 2-3",
-                    ziper: "M-2-2h4l-4 4h4",
-                  }[id]
-                }
-              />
-            ) : smile ? (
-              <path fill="none" d="M-2 1Q0-4 2 1" />
-            ) : (
-              <>
-                <rect x="-1.4" y="-2" width="2.8" height={face === "thoughtful" ? 2 : 4} rx="1.4" />
-                {id !== "rebim" && <circle stroke="none" fill="white" cx="-.7" cy="-1" r=".85" />}
-                {face === "curious" && <path d={k === 1 ? "M-2-5L2-7" : "M-2-5H2"} />}
-              </>
-            )}
+      <g className="eyes" data-blink={face !== "closed" && face !== "oops"}>
+        <g className="gaze">
+          <g transform={face === "side" ? "translate(2 -1)" : undefined}>
+            {[-1, 1].map((k) => (
+              <g key={k} transform={`translate(${7 * k} -2) scale(${k} 1)`}>
+                {face === "closed" || (face === "wink" && k === 1) ? (
+                  <path d="M-2 1h4" />
+                ) : face === "oops" ? (
+                  <path
+                    fill="none"
+                    d={
+                      {
+                        rebim: "M-2-2l4 4m0-4l-4 4",
+                        tamu: "M-2 0l4-2m-4 2 4 2",
+                        lumia: "M-2-1l2 3 2-3",
+                        ziper: "M-2-2h4l-4 4h4",
+                        brotim: "M-2 0h4",
+                        fagulha: "M-2 2l4-4",
+                        quina: "M-2 2l2-4 2 4",
+                        molin: "M-2-2h4v4h-4Z",
+                        marola: "M-2 2Q0-2 2 2",
+                        pirua: "M-2-2L2 0L-2 2",
+                        malha: "M-2 0L0-2L2 0L0 2Z",
+                        dobra: "M-2-1l4 2",
+                      }[id]
+                    }
+                  />
+                ) : smile ? (
+                  <path fill="none" d="M-2 1Q0-4 2 1" />
+                ) : (
+                  <>
+                    <rect
+                      x="-1.4"
+                      y="-2"
+                      width="2.8"
+                      height={face === "thoughtful" ? 2 : 4}
+                      rx="1.4"
+                    />
+                    {id !== "rebim" && (
+                      <circle stroke="none" fill="white" cx="-.7" cy="-1" r=".85" />
+                    )}
+                    {face === "curious" && <path d={k === 1 ? "M-2-5L2-7" : "M-2-5H2"} />}
+                  </>
+                )}
+              </g>
+            ))}
           </g>
-        ))}
+        </g>
       </g>
       <path d="M-13 2h3M10 2h3" stroke={id === "rebim" ? "#549aa9" : "#ff897d"} strokeWidth="2" />
       {id === "tamu" && <path d="M-1 0h2L0 1Z" />}
@@ -211,11 +228,19 @@ function Expression({ id, pose }: { id: Mascot; pose: Pose }) {
       {id === "rebim" && (
         <path
           strokeWidth="3"
+          className="lamp"
           stroke={state === "error" ? "#ff5364" : state === "listen" ? foam : gold}
           d="M-1-23h2"
         />
       )}
-      {state === "talk" || smile ? (
+      {id === "pirua" ? (
+        <path
+          className="mouth"
+          d="M-3 2L0 5L3 2Z"
+          fill={state === "talk" ? ink : "#ffba49"}
+          strokeWidth="1"
+        />
+      ) : state === "talk" || smile ? (
         <g className="mouth">
           <path d="M-3 2H3Q2 8 0 7Q-2 8-3 2Z" fill={ink} />
           <path d="M-1 5H1" stroke="#ff888d" />
@@ -249,7 +274,20 @@ export function Character({ id, pixel, pose }: { id: Mascot; pixel: boolean; pos
       strokeLinecap={pixel ? "butt" : "round"}
       transform={pixel ? undefined : `rotate(${tilt})`}
     >
-      {pixel ? <Pixel id={id} /> : <Cartoon id={id} />}
+      {id === "tamu" || id === "lumia" || id === "ziper" || id === "rebim" ? (
+        pixel ? (
+          <Pixel id={id} />
+        ) : (
+          <Cartoon id={id} />
+        )
+      ) : (
+        <Newcomer id={id} pixel={pixel} />
+      )}
+      {id === "ziper" && (
+        <path className="lamp" d="M-20-2v5M20-2v5" stroke="#fff7cd" strokeWidth="2" />
+      )}
+      {id === "tamu" && <path d="M-15 3l-6-1m6 3-6 2M15 3l6-1m-6 3 6 2" strokeWidth="1" />}
+      {id === "lumia" && <path className="lamp" d="M0-14v4M-2-12h4" stroke="#fffcba" />}
       <Expression id={id} pose={pose} />
     </g>
   );

@@ -113,6 +113,7 @@ test("núcleo C++ com Spring, PCM, retomada, cancelamento e privacidade", async 
     const frame = await send("touch 60 210");
     expect(frame.state).toBe("Gravando");
     await page.goto("/mascotes");
+    await page.getByRole("button", { name: "Tamu", exact: true }).click();
     await page.getByRole("button", { name: "Escutando" }).click();
     const screen = page.locator("figure").first();
     await expect(screen.locator(".scene")).toHaveAttribute("data-id", frame.mascot);

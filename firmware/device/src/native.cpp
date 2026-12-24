@@ -60,7 +60,11 @@ int main() {
                                      "oops", "closed",  "side",  "wink"};
     constexpr const char *motions[] = {"still", "float", "nod", "bounce",
                                        "sparkle"};
-    constexpr const char *mascots[] = {"rebim", "tamu", "lumia", "ziper"};
+    constexpr const char *mascots[] = {"rebim",  "tamu",    "lumia", "ziper",
+                                       "brotim", "fagulha", "quina", "molin",
+                                       "marola", "pirua",   "malha", "dobra"};
+    static_assert(sizeof(mascots) / sizeof(*mascots) ==
+                  static_cast<unsigned>(Mascot::Count));
     out["face"] = faces[static_cast<unsigned>(d.view().look.face)];
     out["motion"] = motions[static_cast<unsigned>(d.view().look.motion)];
     out["mascot"] = mascots[static_cast<unsigned>(d.view().personality.mascot)];

@@ -62,7 +62,7 @@ export function Cast({ pet, change }: { pet: Preferences; change: (id: Mascot) =
     <div className="cast">
       {(Object.keys(mascots) as Mascot[]).map((id) => (
         <button type="button" key={id} onClick={() => change(id)} aria-pressed={pet.mascot === id}>
-          <svg viewBox="-30 -30 60 60" aria-hidden="true">
+          <svg viewBox="-32 -32 64 64" aria-hidden="true">
             <Character id={id} pixel={false} pose={pose(defaults(id), "idle")} />
           </svg>
           <span>

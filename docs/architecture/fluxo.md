@@ -85,3 +85,5 @@ A [ADR 005](adr-005-mascotes.md) descreve o relógio local. O contrato v3 acresc
 | DELETE /api/v3/pet/bond | Zerar a contagem, mantendo preferências                  |
 
 PUT rejeita nomes inválidos, campos extras, tipos incompatíveis, catálogos desconhecidos e versão diferente de 1 com 400. Tipo de mídia incompatível retorna 415. São operações do painel local. O token do dispositivo não libera essas rotas.
+
+Na Etapa 04.1, `PetPreferences.mascot` aceita também `brotim`, `fagulha`, `quina`, `molin`, `marola`, `pirua`, `malha` e `dobra`. A versão do perfil continua 1, sem coluna ou migração nova. Os perfis antigos permanecem válidos. Atualize API e painel juntos antes de salvar um novo ID, pois um cliente anterior com validação estrita pode recusá-lo. Velocidade, pausa, dupla e favoritos ficam fora da API.

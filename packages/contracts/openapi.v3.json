@@ -1285,7 +1285,20 @@
             "pattern": "^[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 _-]{0,19}$"
           },
           "mascot": {
-            "enum": ["rebim", "tamu", "lumia", "ziper"]
+            "enum": [
+              "rebim",
+              "tamu",
+              "lumia",
+              "ziper",
+              "brotim",
+              "fagulha",
+              "quina",
+              "molin",
+              "marola",
+              "pirua",
+              "malha",
+              "dobra"
+            ]
           },
           "scene": {
             "enum": ["valley", "orbit", "studio", "lagoon"]

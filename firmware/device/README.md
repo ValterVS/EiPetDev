@@ -16,7 +16,7 @@ open -a Docker
 Aguarde o Docker Desktop iniciar. No VS Code instale **PlatformIO IDE** de PlatformIO em Extensões (ou `code --install-extension platformio.platformio-ide` se o comando code estiver no PATH). Abra firmware/device como projeto PlatformIO. O terminal da raiz usa o Core fixado abaixo, independente da versão da extensão.
 
 ```sh
-git clone --branch feat/pet-personalities https://github.com/ValterVS/EiPetDev.git
+git clone --branch feat/pet-visual-refinement https://github.com/ValterVS/EiPetDev.git
 cd EiPetDev
 python3.12 -m venv "$HOME/.venvs/eipet-pio"
 source "$HOME/.venvs/eipet-pio/bin/activate"
@@ -30,14 +30,14 @@ pnpm install --frozen-lockfile
 export CXX=clang++
 ```
 
-No clone existente, verifique `git status -sb`, conserve mudanças locais, use `git fetch origin`, `git switch feat/pet-personalities` e `git pull --ff-only origin feat/pet-personalities`. Não altere a senha ou o volume do PostgreSQL.
+No clone existente, verifique `git status -sb`, conserve mudanças locais, use `git fetch origin`, `git switch feat/pet-visual-refinement` e `git pull --ff-only origin feat/pet-visual-refinement`. Não altere a senha ou o volume do PostgreSQL.
 
 ## Windows PowerShell
 
 Instale Git, Node 24, VS Code, Docker Desktop com containers Linux, Python 3.12, FFmpeg, Temurin 21 e MSYS2. Se necessário, use winget com os identificadores Microsoft.VisualStudioCode, Docker.DockerDesktop, Python.Python.3.12, Gyan.FFmpeg, EclipseAdoptium.Temurin.21.JDK e MSYS2.MSYS2. No terminal UCRT64 do MSYS2, instale o compilador com `pacman -S --needed mingw-w64-ucrt-x86_64-gcc`. Instale a extensão PlatformIO IDE pelo VS Code. Abra Docker Desktop. Em um novo PowerShell, com Node 24.19.0 ou 24.22.3, use
 
 ```powershell
-git clone --branch feat/pet-personalities https://github.com/ValterVS/EiPetDev.git
+git clone --branch feat/pet-visual-refinement https://github.com/ValterVS/EiPetDev.git
 Set-Location EiPetDev
 $venv = Join-Path $env:LOCALAPPDATA 'EiPetDev\pio'
 py -3.12 -m venv $venv
@@ -89,6 +89,6 @@ A entrada de rede fica vazia por padrão. Em desenvolvimento, StationSettings.co
 
 Validação desta etapa em Linux e GitHub Actions. Instruções para macOS ARM64 e Windows ainda requerem execução nativa nesses sistemas. Consulte a [ADR 004](../../docs/architecture/adr-004-dispositivo.md) e o [roteiro físico](../../docs/hardware/bring-up.md).
 
-## Personalidade na Etapa 04
+## Personalidade na Etapa 04.1
 
-O teste nativo cobre também os quatro perfis, os limites, o relógio, repouso, mudo, modo texto, o retorno estático e a leitura das preferências simuladas após reinício. A ponte mostra `mascot`, `face` e `motion` no JSON de saída. O teste integrado compara a pose de gravação com a cena do estúdio. A HAL recebe uma projeção compacta na inicialização. A sincronização física, a rasterização dos sprites, o armazenamento em flash e os drivers aguardam identificação da placa. Veja [ADR 005](../../docs/architecture/adr-005-mascotes.md). Não grave o alvo genérico.
+O teste nativo cobre também os doze perfis, os limites, o relógio, repouso, mudo, modo texto, o retorno estático e a leitura das preferências simuladas após reinício. A ponte mostra `mascot`, `face` e `motion` no JSON de saída. O teste integrado compara a pose de gravação com a cena do estúdio. O catálogo tem limite de 192 bytes verificado na compilação. A HAL recebe uma projeção compacta na inicialização. A sincronização física, a rasterização dos sprites, o armazenamento em flash e os drivers aguardam identificação da placa. Veja [ADR 005](../../docs/architecture/adr-005-mascotes.md). Não grave o alvo genérico.

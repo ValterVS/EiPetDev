@@ -164,7 +164,7 @@ int main() {
   {
     for (const auto &p : catalog)
       assert(p.valid());
-    static_assert(sizeof(catalog) == 4 * sizeof(Personality));
+    static_assert(sizeof(catalog) == 12 * sizeof(Personality));
     assert(stage(9) == Bond::First && stage(10) == Bond::Companion &&
            stage(40) == Bond::Partner && stage(100) == Bond::Duo);
   }
@@ -237,6 +237,18 @@ int main() {
     p.frequency = 0;
     assert(!idleLook(p, 180000, false).asleep);
   }
-  std::cout << "19 cenarios nativos OK. Device=" << sizeof(Device)
+  {
+    Sim s;
+    Device d(s.hardware());
+    for (unsigned i = 4; i < 12; i++) {
+      s.preferences = catalog[i];
+      d.reset();
+      assert(static_cast<unsigned>(d.view().personality.mascot) == i);
+    }
+    s.preferences.mascot = Mascot::Count;
+    d.reset();
+    assert(d.view().personality.mascot == Mascot::Tamu);
+  }
+  std::cout << "20 cenarios nativos OK. Device=" << sizeof(Device)
             << " bytes, frame=" << sizeof(Frame) << " bytes\n";
 }
