@@ -8,6 +8,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "device": "playwright test device.spec.ts",
     "contract": "playwright test contract.spec.ts"
   },
   "dependencies": {

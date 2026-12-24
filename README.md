@@ -1,10 +1,12 @@
 # EiPetDev
 
-**Etapa 02.1 — Conversas por ideia.** Apresente uma proposta, responda à pergunta do EiPet e explore alternativas na mesma conversa. A biblioteca permite buscar, renomear, arquivar e retomar ideias. Cada troca separa a fala adaptável da análise. O mascote é provisório. A escala 1:1 mostra 320 × 240 pixels CSS quando há espaço.
+**Etapa 03 — Firmware e integração ESP32-S3.** Comece pelo [guia de macOS Apple Silicon e Windows](firmware/device/README.md). Execute `pnpm firmware` para o núcleo C++ e `pnpm device` para a integração isolada. O perfil genérico é exclusivo de compilação, com homologação física pendente. [Decisões e protocolo](docs/architecture/adr-004-dispositivo.md) · [Checklist da placa](docs/hardware/bring-up.md).
+
+**Conversas por ideia.** Apresente uma proposta, responda à pergunta do EiPet e explore alternativas na mesma conversa. A biblioteca permite buscar, renomear, arquivar e retomar ideias. Cada troca separa a fala adaptável da análise. O mascote é provisório. A escala 1:1 mostra 320 × 240 pixels CSS quando há espaço.
 
 **Já tem o clone Windows do piloto?** Siga primeiro o [roteiro para preservar a alteração de CORS, o banco e as reservas](docs/atualizacao.md).
 
-O padrão é **simulado**, sem credenciais nem acesso a serviços de IA. A análise segue regras locais e a transcrição simulada retorna sempre uma frase de exemplo editável. O aplicativo local de usuário único salva texto e análises por padrão em PostgreSQL. Não há login, deploy ou firmware executável.
+O padrão é **simulado**, sem credenciais nem acesso a serviços de IA. A análise segue regras locais e a transcrição simulada retorna sempre uma frase de exemplo editável. O aplicativo local de usuário único salva texto e análises por padrão em PostgreSQL. O painel permanece local sem login. O laboratório usa uma credencial efêmera própria.
 
 ## Custos e atualização do piloto no Windows
 
@@ -14,8 +16,8 @@ Com os servidores desligados, clone limpo na branch do PR e o ambiente Java 21 e
 
 ```powershell
 git status -sb
-git switch feat/intelligence-voice-history
-git pull --ff-only origin feat/intelligence-voice-history
+git switch feat/esp32-device-integration
+git pull --ff-only origin feat/esp32-device-integration
 pnpm.cmd install --frozen-lockfile
 pnpm.cmd db:up
 $env:EIPET_PROVIDER = 'simulated'
@@ -42,7 +44,7 @@ winget install -e --id Gyan.FFmpeg
 Em um novo PowerShell, clone a branch de revisão. Após integração, use a branch principal.
 
 ```powershell
-git clone --branch feat/intelligence-voice-history https://github.com/ValterVS/EiPetDev.git
+git clone --branch feat/esp32-device-integration https://github.com/ValterVS/EiPetDev.git
 Set-Location EiPetDev
 ```
 
@@ -86,7 +88,7 @@ Instale Docker Desktop para Apple Silicon. Com Homebrew e nvm disponíveis, use 
 ```sh
 brew install --cask temurin@21
 brew install ffmpeg
-git clone --branch feat/intelligence-voice-history https://github.com/ValterVS/EiPetDev.git
+git clone --branch feat/esp32-device-integration https://github.com/ValterVS/EiPetDev.git
 cd EiPetDev
 nvm install 24.22.3
 nvm use 24.22.3
@@ -114,7 +116,7 @@ Responda no mesmo campo para desenvolver a ideia. Use **Nova ideia** para trocar
 | apps/web           | Next.js 16.5.3, React 19.3.1, TypeScript 5.9.3 estrito, MediaRecorder e síntese nativa                                                                            |
 | services/api       | Spring Boot 3.5.16, JDBC, Flyway, SDK oficial OpenAI Java 5.10.0 e simulação determinística                                                                       |
 | packages/contracts | [OpenAPI v1](packages/contracts/openapi.v1.json) preservado e [OpenAPI v2](packages/contracts/openapi.v2.json) e [OpenAPI v3](packages/contracts/openapi.v3.json) |
-| firmware/device    | [Fronteira do futuro firmware](firmware/device/README.md)                                                                                                         |
+| firmware/device    | [Firmware e emulador nativo](firmware/device/README.md)                                                                                                           |
 
 A API escuta em 127.0.0.1:8090. Use `GET /api/health` para saúde e `GET /api/v2/ready` para a conexão com o banco. A rota antiga `POST /api/v1/interactions` aceita até 280 caracteres e continua simulada, sem histórico. O painel usa as [rotas v2 e v3](docs/architecture/fluxo.md). O Compose e o lançador da API leem .env da raiz. Variáveis do processo têm precedência. Nunca coloque credenciais no painel.
 
@@ -129,7 +131,7 @@ A API escuta em 127.0.0.1:8090. Use `GET /api/health` para saúde e `GET /api/v2
 | `pnpm contract`                    | Contratos e respostas dos serviços reais em loopback              |
 | `pnpm e2e`                         | Contratos e cenários Playwright 1.66.1 com sinal sintético        |
 
-Antes do E2E, execute `pnpm --filter web exec playwright install chromium`. Se já houver Chromium compatível, é possível definir PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. Feche os servidores das portas 3000 e 8090. Os comandos de integração da raiz criam PostgreSQL isolado com nome único, porta dinâmica e dados em tmpfs. O encerramento afeta só esse projeto temporário. Não rode testes de exclusão diretamente em um banco pessoal. A [CI](.github/workflows/ci.yml) usa o build web de produção, fixtures e serviços locais.
+Antes do E2E, prepare também o [ambiente nativo de firmware](firmware/device/README.md). Depois, execute `pnpm --filter web exec playwright install chromium`. Se já houver Chromium compatível, é possível definir PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. Feche os servidores das portas 3000 e 8090. Os comandos de integração da raiz criam PostgreSQL isolado com nome único, porta dinâmica e dados em tmpfs. O encerramento afeta só esse projeto temporário. Não rode testes de exclusão diretamente em um banco pessoal. A [CI](.github/workflows/ci.yml) usa o build web de produção, fixtures e serviços locais.
 
 ## Problemas frequentes
 

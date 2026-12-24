@@ -8,6 +8,7 @@
     "includes": [
       "**",
       "!!**/.next",
+      "!!**/.pio",
       "!!**/target",
       "!!**/node_modules",
       "!!**/playwright-report",

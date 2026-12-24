@@ -24,6 +24,11 @@ export default defineConfig({
       env: { EIPET_LOCAL_ORIGINS: `${baseURL},http://localhost:${port}` },
       url: "http://127.0.0.1:8090/api/health",
     },
-    { ...server, command: `pnpm ${process.env.CI ? "start" : "dev"} --port ${port}`, url: baseURL },
+    {
+      ...server,
+      env: { EIPET_DEVICE_TOKEN: "" },
+      command: `pnpm ${process.env.CI ? "start" : "dev"} --port ${port}`,
+      url: baseURL,
+    },
   ],
 });

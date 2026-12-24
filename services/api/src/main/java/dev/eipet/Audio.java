@@ -88,33 +88,46 @@ final class Audio {
                     throw invalid();
                 writer.get();
                 byte[] pcm = reader.get();
-                try {
-                    if (pcm.length < 3200 || pcm.length > MAX_PCM) throw invalid();
-                    return ByteBuffer.allocate(44 + pcm.length)
-                            .order(ByteOrder.LITTLE_ENDIAN)
-                            .putInt(0x46464952)
-                            .putInt(36 + pcm.length)
-                            .putInt(0x45564157)
-                            .putInt(0x20746d66)
-                            .putInt(16)
-                            .putShort((short) 1)
-                            .putShort((short) 1)
-                            .putInt(RATE)
-                            .putInt(RATE * 2)
-                            .putShort((short) 2)
-                            .putShort((short) 16)
-                            .putInt(0x61746164)
-                            .putInt(pcm.length)
-                            .put(pcm)
-                            .array();
-                } finally {
-                    Arrays.fill(pcm, (byte) 0);
-                }
+                return wav(pcm);
             } finally {
                 process.destroyForcibly();
             }
         } catch (InterruptedException | ExecutionException e) {
             throw invalid();
+        }
+    }
+
+    static byte[] pcm(InputStream stream) {
+        try {
+            return wav(stream.readNBytes(MAX_PCM + 1));
+        } catch (IOException e) {
+            throw invalid();
+        }
+    }
+
+    private static byte[] wav(byte[] pcm) {
+        try {
+            if (pcm.length < 3200 || pcm.length > MAX_PCM || pcm.length % 2 != 0)
+                throw new Problem(422, "AUDIO", "Duração ou tamanho de áudio inválido.");
+            return ByteBuffer.allocate(44 + pcm.length)
+                    .order(ByteOrder.LITTLE_ENDIAN)
+                    .putInt(0x46464952)
+                    .putInt(36 + pcm.length)
+                    .putInt(0x45564157)
+                    .putInt(0x20746d66)
+                    .putInt(16)
+                    .putShort((short) 1)
+                    .putShort((short) 1)
+                    .putInt(RATE)
+                    .putInt(RATE * 2)
+                    .putShort((short) 2)
+                    .putShort((short) 16)
+                    .putInt(0x61746164)
+                    .putInt(pcm.length)
+                    .put(pcm)
+                    .array();
+        } finally {
+            Arrays.fill(pcm, (byte) 0);
         }
     }
 

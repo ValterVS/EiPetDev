@@ -81,7 +81,7 @@ class StorageTest {
         for (int cost : new int[] {3145, 2458, 4500, 4500, 4500, 4500, 22000, 22000, 22000})
             db.update(
                     "insert into operations(id,capability,provider,model,status,cost)"
-                        + " values(gen_random_uuid(),?,'openai','prior',?,?)",
+                            + " values(gen_random_uuid(),?,'openai','prior',?,?)",
                     cost == 4500 ? "transcription" : "evaluation",
                     cost == 22000 ? "unknown" : "success",
                     cost);
@@ -122,6 +122,19 @@ class StorageTest {
             assertThat(book.usage()).isEqualTo(before);
             book.reserve(UUID.randomUUID(), !audio);
         }
+    }
+
+    @Test
+    void noLanOrImplicitDevice() throws Exception {
+        mvc.perform(
+                        get("/api/v3/ideas")
+                                .with(
+                                        request -> {
+                                            request.setRemoteAddr("192.0.2.5");
+                                            return request;
+                                        }))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/device/v1/hello")).andExpect(status().isForbidden());
     }
 
     @Test

@@ -6,6 +6,8 @@
     "node": ">=24.15 <25"
   },
   "scripts": {
+    "firmware": "node scripts/firmware.mjs",
+    "device": "node scripts/isolated.mjs device",
     "dev": "pnpm --filter web dev",
     "api": "node scripts/api.mjs dev",
     "test:api": "node scripts/isolated.mjs test",
