@@ -72,3 +72,16 @@ Primeiro envio com histórico permitido
 Para continuar, informe ideaId e version retornados. A versão aumenta também em edições. HTTP 409 exige revisar o conflito e reabrir a versão atual. Se houver 404, a ideia não está mais disponível. Não crie outra automaticamente. Com histórico desligado ou temporary=true, a resposta é temporária e retorna id nulo e versão zero. Na continuação temporária envie temporary=true e session com original, memory e recent, sem ID de ideia. Nunca envie session para gravação. A [ADR 003](adr-003-conversas.md) detalha limites e concorrência.
 
 Na v2 cada avaliação isolada continua gerando uma ideia independente quando o histórico está ativo. A leitura v2 de uma interação v3 limita a fala aos primeiros 220 caracteres sem alterar o banco. Para evitar manter em um resumo conteúdo excluído, a exclusão unitária antiga retorna 409 THREAD em conversas com mais de uma interação. Use a exclusão de ideia com confirmação na v3. O DELETE geral v2 também apaga as ideias. O limite de contexto pode produzir 413 antes de uma chamada paga.
+
+## Perfil na v3
+
+A [ADR 005](adr-005-mascotes.md) descreve o relógio local. O contrato v3 acrescenta quatro operações compatíveis. Todas retornam HTTP 200 com `PetProfile` contendo `preferences` (objeto v1 ou null) e `bond` (0 a 1.000.000). O contador é de leitura para o cliente.
+
+| Método e recurso        | Uso                                                      |
+| ----------------------- | -------------------------------------------------------- |
+| GET /api/v3/pet         | Consultar perfil e vínculo                               |
+| PUT /api/v3/pet         | Substituir preferências com JSON PetPreferences completo |
+| DELETE /api/v3/pet      | Excluir preferências, mantendo vínculo                   |
+| DELETE /api/v3/pet/bond | Zerar a contagem, mantendo preferências                  |
+
+PUT rejeita nomes inválidos, campos extras, tipos incompatíveis, catálogos desconhecidos e versão diferente de 1 com 400. Tipo de mídia incompatível retorna 415. São operações do painel local. O token do dispositivo não libera essas rotas.

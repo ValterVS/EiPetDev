@@ -31,3 +31,9 @@ Desativar mantém as ideias antigas consultáveis. Você ainda pode editar seus 
 A exclusão de uma ideia remove resumo e interações em cascata. A contabilidade permanece independente e pode incluir a categoria do erro, status HTTP, código de uma lista permitida e identificador técnico do provedor. Nenhuma reserva é liberada pela exclusão. Revise também cópias e backups que você criou. A busca é uma consulta GET local. Evite expor a URL ou ativar logs de acesso com parâmetros.
 
 O modo OpenAI envia contexto limitado inclusive quando o armazenamento local está desligado. Alterar a preferência ou excluir dados locais não revoga uma transmissão já feita.
+
+## Perfil do mascote
+
+O estúdio de comparação funciona com dados em memória. O painel lê o perfil ao conectar e atualiza o vínculo ao concluir operações. Alterações manuais valem na aba e só **Salvar preferências** grava o nome curto e as escolhas no PostgreSQL, inclusive quando o histórico está desativado. Use um apelido sem dados pessoais. O perfil não entra nos pedidos ao provedor. **Restaurar padrões** prepara uma prévia. **Excluir personalização** remove o perfil e recupera o padrão inicial.
+
+O vínculo guarda um único contador agregado no perfil local. Cada avaliação com interação textual efetivamente salva após a migração soma um ponto. Não há reconstrução retroativa nem lista de eventos de vínculo. Uma troca temporária, com histórico desligado ou invalidada por mudança de privacidade, não incrementa o contador. Ele fica congelado e visível até haver uma nova troca salva. Apagar conversas ou mudar de personagem preserva a contagem. Use **Zerar vínculo** para removê-la separadamente. Para remover tudo, exclua o histórico, a personalização e o vínculo. A contabilidade técnica permanece independente.

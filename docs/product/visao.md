@@ -17,3 +17,7 @@ Em **Ideias salvas**, filtre por etapa ou pesquise por título, descrição e ob
 ## Etapa 03
 
 O proprietário relatou homologação no Windows da conversa, profundidade das respostas, transcrição, memória e controles financeiros da etapa anterior. O emulador atual apresenta o mesmo ciclo de ideia e reação usando exclusivamente dados simulados. O toque inicia e encerra a escuta. O quadro lógico indica estado, rede, cancelamento e mudo. A voz nativa continua exclusiva do navegador. A operação física com Wi-Fi residencial, hotspot e backend hospedado permanece futura.
+
+## Etapa 04
+
+A pessoa escolhe entre quatro [mascotes provisórios](mascotes.md), dá um nome ao companheiro e experimenta dois estilos no estúdio. O ritmo visual e as reações locais variam conforme a personalidade. O mesmo assistente de ideias cuida de todas as conversas. A personalização preserva a análise, a fala gerada, o histórico e o orçamento. O vínculo cresce apenas com trocas salvas, sem prazos, perdas por ausência ou funções bloqueadas.
