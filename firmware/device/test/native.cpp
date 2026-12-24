@@ -1,3 +1,4 @@
+#include "es3c28p.hpp"
 #include "simulated.hpp"
 #include "station.hpp"
 #include <cassert>
@@ -249,6 +250,47 @@ int main() {
     d.reset();
     assert(d.view().personality.mascot == Mascot::Tamu);
   }
-  std::cout << "20 cenarios nativos OK. Device=" << sizeof(Device)
+  {
+    StaticJsonDocument<512> json;
+    assert(!deserializeJson(json, lab::capabilities()));
+    assert(json["profile"] == "LCDWIKI ES3C28P" && json["lcd"] == "ILI9341V");
+    assert(json["touch"] == "FT6336G" && json["pcbRevision"].isNull());
+    assert(json["upload"] == false && json["verifiedOnBoard"] == false);
+    assert(json["width"] == 320 && json["height"] == 240);
+    assert(json["audio"] == false && json["wifi"] == "passive");
+  }
+  {
+    static_assert(lab::cs == 10 && lab::dc == 46 && lab::light == 45);
+    static_assert(lab::clockPin == 12 && lab::mosi == 11 && lab::miso == 13);
+    static_assert(lab::touchAddress == 0x38 && lab::sda == 16 && lab::scl == 15);
+    static_assert(lab::interruptPin == 17 && lab::touchReset == 18);
+    for (const auto &subject : lab::subjects)
+      assert(catalog[unsigned(subject.id)].art == Art::Cartoon);
+  }
+  {
+    lab::Point p;
+    assert(lab::landscape({0, 0}, 1, p) && p.x == 0 && p.y == 239);
+    assert(lab::landscape({239, 319}, 1, p) && p.x == 319 && p.y == 0);
+    assert(lab::landscape({0, 319}, 3, p) && p.x == 0 && p.y == 0);
+    assert(lab::landscape({239, 0}, 3, p) && p.x == 319 && p.y == 239);
+    assert(!lab::landscape({240, 0}, 1, p) && !lab::landscape({0, 320}, 3, p));
+    assert(!lab::landscape({-1, 1}, 1, p) && !lab::landscape({0, 0}, 0, p));
+    assert(lab::back({104,178}) && !lab::back({216,226}));
+    for (auto q : lab::targets)
+      assert(lab::near(q,q) && !lab::back(q));
+  }
+  {
+    lab::Contacts c;
+    uint8_t data[] = {2, 0x80, 217, 0, 22, 0, 0, 0, 22, 0x11, 41, 0, 0};
+    assert(c.decode(data, sizeof(data), 1) && c.count == 2);
+    assert(lab::near(c.screen[0], lab::targets[0]));
+    assert(lab::near(c.screen[1], lab::targets[2]));
+    assert(!c.decode(data, 12, 1) && !c.count);
+    data[1] = 0x40;
+    assert(c.decode(data, sizeof(data), 1) && c.count == 1);
+    data[0] = 3;
+    assert(!c.decode(data, sizeof(data), 1) && !c.count);
+  }
+  std::cout << "24 cenarios nativos OK. Device=" << sizeof(Device)
             << " bytes, frame=" << sizeof(Frame) << " bytes\n";
 }

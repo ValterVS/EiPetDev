@@ -44,7 +44,7 @@ struct Personality {
   Motion celebration;
   uint8_t energy, curiosity, humor, focus, warmth, boldness, frequency,
       intensity;
-  Art art = Art::Pixel;
+  Art art = Art::Cartoon;
   bool textOnly = false, reduced = false;
   uint8_t version = 1;
   bool valid() const {
