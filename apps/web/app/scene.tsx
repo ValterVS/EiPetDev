@@ -1,5 +1,6 @@
-import { type CSSProperties, useId } from "react";
+import { useId } from "react";
 import { Character } from "./characters";
+import { useMotion } from "./motion";
 import type { Pose, Preferences } from "./pet";
 
 // Arte provisória em unidades de pixel. A escala é independente do painel físico.
@@ -196,13 +197,18 @@ export function Scene({
   look,
   speed = 1,
   automatic = false,
+  paused = false,
+  reduced = false,
+  onPlaying,
 }: {
   pet: Preferences;
   look: Pose;
   speed?: number;
   automatic?: boolean;
+  paused?: boolean;
+  reduced?: boolean;
+  onPlaying?: (active: boolean) => void;
 }) {
-  const pixel = pet.style === "pixel";
   const rest =
     look.state === "error"
       ? "shake"
@@ -213,30 +219,21 @@ export function Scene({
           : "breathe";
   const motion =
     pet.intensity === 0 ? "still" : automatic && look.motion === "still" ? rest : look.motion;
-  const beat = (1.65 - pet.energy * 0.27) / speed;
+  const ref = useMotion(pet, look, motion, speed, paused, reduced, onPlaying);
   return (
     <svg
+      ref={ref}
       className="scene"
       aria-hidden="true"
       viewBox="0 0 120 90"
-      shapeRendering={pixel ? "crispEdges" : "geometricPrecision"}
+      shapeRendering="geometricPrecision"
       preserveAspectRatio="none"
-      data-style={pet.style}
+      data-style="cartoon"
       data-id={pet.mascot}
       data-scene={pet.scene}
       data-face={look.face}
       data-state={look.state}
       data-motion={motion}
-      style={
-        {
-          "--lift": `-${pet.intensity * 2}px`,
-          "--tempo": `${beat}s`,
-          "--scale": 1 + pet.intensity * 0.016,
-          "--squash": 1 - pet.intensity * 0.028,
-          "--gaze": `${pet.intensity * 0.85}px`,
-          "--tilt": `${pet.intensity * 2}deg`,
-        } as CSSProperties
-      }
     >
       <Backdrop scene={pet.scene} />
       <ellipse className="ground" cx="60" cy="75" rx="23" ry="4" fill="#34205a" opacity=".25" />
@@ -244,7 +241,7 @@ export function Scene({
         <g className="stance">
           <g className="actor">
             <g className="pulse">
-              <Character id={pet.mascot} pixel={pixel} pose={look} />
+              <Character id={pet.mascot} pose={look} />
             </g>
           </g>
         </g>

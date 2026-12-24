@@ -8,79 +8,6 @@ const ink = "#292441",
 import { type FirstFour, Newcomer, palettes } from "./newcomers";
 
 // Coordenadas locais. As silhuetas compartilham apenas as âncoras da face.
-function Pixel({ id }: { id: FirstFour }) {
-  const [coat, shade, mark] = palettes[id];
-  if (id === "rebim")
-    return (
-      <>
-        <path fill={shade} d="M-12 8h24v13h-3v3h-7v-3h-4v3h-7v-3h-3zM-1-15v-7h2v7z" />
-        <path fill={gold} d="M-3-26h6v6h-6z" />
-        <path fill={coat} d="M-9 10h18v9h-18zM-16 10h5v8h-5zM11 10h5v8h-5z" />
-        <path fill={mark} d="M-22-7h44v13h-44z" />
-        <path fill={coat} d="M-19-10h3v-4h4v-2h24v2h4v4h3V6h-3v4h-4v2h-24v-2h-4V6h-3z" />
-        <path fill={ink} d="M-15-7h3v-2h24v2h3V5h-3v2h-24V5h-3z" />
-        <path fill={shade} stroke="none" d="M-14 8h28v2h-28zM-6-14h12v2h-12z" />
-        <path fill={mark} stroke="none" d="M-5 14h3v3h-3zM-1 14h6v3h-6z" />
-      </>
-    );
-  if (id === "tamu")
-    return (
-      <>
-        <path fill={shade} d="M8 16h9v-4h3V6h6v10h-3v4h-5v2H8z" />
-        <path fill={coat} d="M-11 6h22v5h2v8h-1v5h-9v-2h-6v2h-9v-5h-1v-8h2z" />
-        <path fill={cream} stroke="none" d="M-5 13H5v3h2v5H-7v-5h2z" />
-        <path fill={mark} d="M-11 8h22v5H5v3H-5v-3h-6z" />
-        {[-1, 1].map((k) => (
-          <g key={k} transform={`scale(${k} 1)`}>
-            <path fill={coat} d="M7-20h3v-3h11v3h3v10h-3v4H7z" />
-            <path stroke="none" fill="#ff856f" d="M12-18h2v-2h5v2h2v6h-9z" />
-            <path fill={coat} d="M7 12h5v6H7z" />
-          </g>
-        ))}
-        <path
-          fill={coat}
-          d="M-18-5h2v-5h4v-3h6v-2H6v2h6v3h4v5h2v5h2v7h-4v3h-6v2h-20v-2h-6V7h-4V0h2z"
-        />
-        <path
-          fill={cream}
-          stroke="none"
-          d="M-18 2h7v2h5V1h3v-2h6v2h3v3h5V2h7v4h-4v2h-5v2H-9V8h-5V6h-4z"
-        />
-        <path className="tuft" fill={mark} d="M-1-15v-5h3v-3h7v5H6v3z" />
-      </>
-    );
-  if (id === "lumia")
-    return (
-      <>
-        <path fill={shade} d="M-11 20h-8v-3h-4v-4h-3V6h6v4h8z" />
-        {[-1, 1].map((k) => (
-          <g key={k} transform={`scale(${k} 1)`}>
-            <path fill={mark} d="M7-11v-9h4v-5h4v12h-3v2z" />
-            <path fill={coat} d="M9-6h7v-4h5v-3h6v7h-4v5h2v4h-5v3h-8z" />
-            <path fill={shade} stroke="none" d="M15-4h5v-2h3v2h-2v3h-6z" />
-          </g>
-        ))}
-        <path fill={coat} d="M-11 7h22v6h2v6h-3v4H3v-2h-6v2h-7v-4h-3v-6h2z" />
-        <path fill={cream} stroke="none" d="M-5 10h10v4h2v5H-7v-5h2z" />
-        <path fill={coat} d="M-17-5h2v-6h5v-3h6v-3h8v3h6v3h5v6h2V5h-3v4h-4v2h-20V9h-4V5h-3z" />
-        <path fill={shade} stroke="none" d="M-11 7h22v2h-22z" />
-        <path fill={mark} strokeWidth="1" d="M-1-15h2v3h3v2H1v3h-2v-3h-3v-2h3z" />
-      </>
-    );
-  return (
-    <>
-      <path fill={mark} d="M-20 0v-12h3v-5h6v-3h22v3h6v5h3V0h-4v-10h-32V0z" />
-      <path
-        fill={coat}
-        d="M-17-6h3v-5h4v-3h20v3h4v5h3v19h4v5h-7v4H8v-4H3v6h-6v-6h-5v4h-6v-4h-7v-5h4z"
-      />
-      <path fill={shade} stroke="none" d="M-16 9h5v3h22V9h5v7h-32z" />
-      <path fill={mark} d="M-23-5h6V7h-6zM17-5h6V7h-6z" />
-      <path fill={ink} stroke="none" d="M-2 10h2v2h2v2H0v2h-2v-2h2v-2h-2zM3 14h5v2H3z" />
-      <path fill={gold} d="M5-20h6v4H8v3H5v3H2v-6h3z" />
-    </>
-  );
-}
 function Cartoon({ id }: { id: FirstFour }) {
   const [coat, shade, mark] = palettes[id];
   switch (id) {
@@ -114,8 +41,10 @@ function Cartoon({ id }: { id: FirstFour }) {
           <path fill={mark} d="M-12 7H12V13L1 17Q-11 15-12 12Z" />
           {[-1, 1].map((k) => (
             <g key={k} transform={`scale(${k} 1)`}>
-              <circle cx="14" cy="-13" r="10" fill={coat} />
-              <circle cx="14" cy="-13" r="6.5" stroke="none" fill="#ff827b" />
+              <g className="ear">
+                <circle cx="14" cy="-13" r="10" fill={coat} />
+                <circle cx="14" cy="-13" r="6.5" stroke="none" fill="#ff827b" />
+              </g>
               <ellipse rx="5" ry="3" cx="8" cy="21" fill={coat} />
               <ellipse rx="3.5" ry="4" cx="10" cy="14" fill={coat} />
             </g>
@@ -242,8 +171,8 @@ function Expression({ id, pose }: { id: Mascot; pose: Pose }) {
         />
       ) : state === "talk" || smile ? (
         <g className="mouth">
-          <path d="M-3 2H3Q2 8 0 7Q-2 8-3 2Z" fill={ink} />
-          <path d="M-1 5H1" stroke="#ff888d" />
+          <path d="M-3.7 2H3.7Q3.7 8 0 8Q-3.7 8-3.7 2Z" fill={id === "rebim" ? foam : ink} />
+          <path d="M-1.4 5H1.4" stroke={id === "rebim" ? ink : "#ff888d"} />
         </g>
       ) : face === "curious" ? (
         <circle cy="3" r="1.4" />
@@ -264,24 +193,20 @@ function Expression({ id, pose }: { id: Mascot; pose: Pose }) {
     </g>
   );
 }
-export function Character({ id, pixel, pose }: { id: Mascot; pixel: boolean; pose: Pose }) {
+export function Character({ id, pose }: { id: Mascot; pose: Pose }) {
   const tilt = pose.face === "curious" ? (id === "tamu" ? -8 : 5) : pose.face === "oops" ? -5 : 0;
   return (
     <g
       stroke={ink}
-      strokeWidth={pixel ? 2 : 1.65}
-      strokeLinejoin={pixel ? "miter" : "round"}
-      strokeLinecap={pixel ? "butt" : "round"}
-      transform={pixel ? undefined : `rotate(${tilt})`}
+      strokeWidth={1.65}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      transform={`rotate(${tilt})`}
     >
       {id === "tamu" || id === "lumia" || id === "ziper" || id === "rebim" ? (
-        pixel ? (
-          <Pixel id={id} />
-        ) : (
-          <Cartoon id={id} />
-        )
+        <Cartoon id={id} />
       ) : (
-        <Newcomer id={id} pixel={pixel} />
+        <Newcomer id={id} />
       )}
       {id === "ziper" && (
         <path className="lamp" d="M-20-2v5M20-2v5" stroke="#fff7cd" strokeWidth="2" />

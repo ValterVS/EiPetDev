@@ -85,7 +85,8 @@
   gap: 13px;
 }
 .galleryTitle {
-  justify-content: space-between;
+  flex-wrap: wrap;
+  justify-content: flex-start;
   margin: 24px 0 13px;
 }
 .galleryTitle small {
@@ -98,7 +99,7 @@
 }
 .roster {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
 }
 .portrait {
@@ -187,15 +188,7 @@
   border: 1px solid var(--track);
   border-radius: 6px;
 }
-@media (max-width: 1000px) {
-  .roster {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
 @media (max-width: 760px) {
-  .roster {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .notes {
     display: block;
   }
@@ -235,8 +228,24 @@
     gap: 6px;
   }
 }
-@media (max-width: 380px) {
+.galleryTitle .more {
+  margin-left: auto;
+}
+.tuning {
+  font-size: 16px;
+}
+@media (max-width: 680px) {
   .roster {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .galleryTitle h2 {
+    width: 100%;
+  }
+  .galleryTitle .more {
+    margin-left: 0;
+  }
+  .galleryTitle button {
+    font-size: 12px;
+    padding: 9px;
   }
 }

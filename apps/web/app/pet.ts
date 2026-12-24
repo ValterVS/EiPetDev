@@ -18,16 +18,16 @@ export const scenes = {
   orbit: "Órbita",
   lagoon: "Lagoa lunar",
 };
-export const styles = { pixel: "Pixel art", cartoon: "Cartoon 2D" };
+
 export const celebrations = { nod: "Aceno", bounce: "Salto", sparkle: "Brilho" };
 export const voices = { auto: "Voz do navegador", text: "Somente texto" };
 export const mascots = {
-  rebim: "Rebim",
-  tamu: "Tamu",
+  rebim: "Debug",
+  tamu: "Mouse",
   lumia: "Lúmia",
-  ziper: "Zíper",
+  ziper: "Code",
   brotim: "Brotim",
-  fagulha: "Fagulha",
+  fagulha: "Fox",
   quina: "Quina",
   molin: "Molin",
   marola: "Marola",
@@ -40,11 +40,26 @@ export type Preferences = Record<keyof typeof traits, number> & {
   version: 1;
   name: string;
   mascot: Mascot;
-  style: keyof typeof styles;
+  style: "cartoon" | "pixel"; // leitura de perfis v1 antigos
   scene: keyof typeof scenes;
   voice: keyof typeof voices;
   celebration: keyof typeof celebrations;
 };
+export const quartet: Mascot[] = ["rebim", "tamu", "ziper", "fagulha"];
+export const displayOrder = [
+  ...quartet,
+  ...(Object.keys(mascots) as Mascot[]).filter((id) => !quartet.includes(id)),
+];
+export function currentPet(p?: Preferences | null): Preferences {
+  if (!p) return defaults();
+  const old: Partial<Record<Mascot, string>> = {
+    rebim: "Rebim",
+    tamu: "Tamu",
+    ziper: "Zíper",
+    fagulha: "Fagulha",
+  };
+  return { ...p, style: "cartoon", name: p.name === old[p.mascot] ? mascots[p.mascot] : p.name };
+}
 export const validPet = new Ajv().compile<Preferences>(schema.components.schemas.PetPreferences);
 export const catalog = {
   rebim: {
@@ -218,7 +233,7 @@ export const catalog = {
 } as const;
 export function defaults(mascot: Mascot = "tamu"): Preferences {
   const { tone, description, ...values } = catalog[mascot];
-  return { ...values, version: 1, name: mascots[mascot], mascot, style: "pixel", voice: "auto" };
+  return { ...values, version: 1, name: mascots[mascot], mascot, style: "cartoon", voice: "auto" };
 }
 export const stages = ["Primeiro encontro", "Companhia", "Parceria", "Dupla criativa"];
 export function stage(count: number) {

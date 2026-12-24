@@ -8,7 +8,6 @@ import {
   pose,
   scenes,
   stage,
-  styles,
   traits,
   validPet,
   voices,
@@ -51,10 +50,7 @@ export function PetSettings({
       {expanded && (
         <fieldset disabled={pending}>
           <legend>Escolha um mascote provisório</legend>
-          <Cast
-            pet={pet}
-            change={(id) => change({ ...defaults(id), style: pet.style, voice: pet.voice })}
-          />
+          <Cast pet={pet} change={(id) => change({ ...defaults(id), voice: pet.voice })} />
           <div className="custom">
             <div>
               <Scene pet={pet} look={{ ...pose(pet, "idle"), face }} />
@@ -72,12 +68,6 @@ export function PetSettings({
                     onChange={(e) => change({ ...pet, name: e.target.value })}
                   />
                 </label>
-                <Pick
-                  label="Estilo"
-                  values={styles}
-                  value={pet.style}
-                  change={(style) => change({ ...pet, style })}
-                />
                 <Pick
                   label="Cenário"
                   values={scenes}
@@ -141,7 +131,7 @@ export function PetSettings({
                   type="button"
                   disabled={!online}
                   onClick={() => {
-                    if (window.confirm("Apagar preferências e voltar ao Tamu?"))
+                    if (window.confirm("Apagar preferências e voltar ao Mouse?"))
                       void persist("remove");
                   }}
                 >

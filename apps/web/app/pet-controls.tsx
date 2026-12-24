@@ -1,5 +1,14 @@
 import { Character } from "./characters";
-import { catalog, defaults, type Mascot, mascots, type Preferences, pose, traits } from "./pet";
+import {
+  catalog,
+  defaults,
+  displayOrder,
+  type Mascot,
+  mascots,
+  type Preferences,
+  pose,
+  traits,
+} from "./pet";
 
 export function Pick<K extends string>({
   label,
@@ -60,10 +69,10 @@ export function Line({
 export function Cast({ pet, change }: { pet: Preferences; change: (id: Mascot) => void }) {
   return (
     <div className="cast">
-      {(Object.keys(mascots) as Mascot[]).map((id) => (
+      {displayOrder.map((id) => (
         <button type="button" key={id} onClick={() => change(id)} aria-pressed={pet.mascot === id}>
           <svg viewBox="-32 -32 64 64" aria-hidden="true">
-            <Character id={id} pixel={false} pose={pose(defaults(id), "idle")} />
+            <Character id={id} pose={pose(defaults(id), "idle")} />
           </svg>
           <span>
             {mascots[id]}
