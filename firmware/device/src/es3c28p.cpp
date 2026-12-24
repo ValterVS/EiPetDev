@@ -78,6 +78,7 @@ void displayTest() {
   if (!initialized) {
     SPI.begin(board::clockPin, board::miso, board::mosi, board::cs);
     lcd.begin(8000000); // frequência inicial de ensaio, sem reset externo
+    lcd.invertDisplay(true); // INVON compensa a inversão de cores observada no painel.
     if (!ledcSetup(0, 5000, 8))
       return fail("Falha PWM");
     ledcWrite(0, 0);
