@@ -66,7 +66,8 @@ bool dispatch(Request type) {
   strlcpy(job->token, backend.token, sizeof(job->token));
   strlcpy(job->id, activeId, sizeof(job->id));
   strlcpy(job->handle, handle, sizeof(job->handle));
-  if (xTaskCreate(work, "device-rest", 12288, job, 1, nullptr) != pdPASS) {
+  // O handshake mbedTLS com a CA instalada excede a pilha de 12 KiB.
+  if (xTaskCreate(work, "device-rest", 24576, job, 1, nullptr) != pdPASS) {
     delete job;
     return false;
   }
