@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { configuration, deviceRoute, gateway } from "./physical-gateway.mjs";
+import { voiceTurnId } from "./physical-voice.mjs";
 
 const token = "a".repeat(48);
 const upstream = "b".repeat(48);
@@ -87,12 +88,12 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => new Promise((resolve) => server.close(resolve)));
-  const call = (url, overrides = {}, data) =>
+  const call = (url, overrides = {}, data, listener = server) =>
     new Promise((resolve, reject) => {
       const req = request(
         {
           hostname: "127.0.0.1",
-          port: server.address().port,
+          port: listener.address().port,
           servername: "localhost",
           path: url,
           ca,
@@ -139,4 +140,87 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   assert.equal(calls[1].options.headers.Authorization, `Bearer ${upstream}`);
   assert.equal(calls[1].options.headers["Idempotency-Key"], id);
   assert.equal(calls[1].url, "http://127.0.0.1:8090/api/device/v1/turns");
+
+  const handle = "11111111-1111-4111-8111-111111111111";
+  const inputs = [];
+  let cancelledStart;
+  const started = new Promise((resolve) => {
+    cancelledStart = resolve;
+  });
+  const cancelledId = "22222222-2222-4222-8222-222222222222";
+  const voice = gateway(
+    { cert, privateKey, token, upstream, peer: "127.0.0.1", voice: true },
+    async (url, req) => {
+      if (req.method === "DELETE") return new Response(null, { status: 204 });
+      inputs.push({ url, ...req });
+      if (url.endsWith("/audio")) {
+        if (req.headers["Idempotency-Key"] === cancelledId) {
+          cancelledStart();
+          await new Promise((_, reject) =>
+            req.signal.addEventListener("abort", () => reject(new Error("cancelled")), {
+              once: true,
+            }),
+          );
+        }
+        return Response.json({ text: "fixture sintética" });
+      }
+      return Response.json({ provider: "simulated", speech: "resposta simulada" });
+    },
+    async (speech) => {
+      assert.equal(speech, "resposta simulada");
+      return Buffer.alloc(3200, 7);
+    },
+  );
+  voice.listen(0, "127.0.0.1");
+  await once(voice, "listening");
+  t.after(() => new Promise((resolve) => voice.close(resolve)));
+  const pcm = Buffer.alloc(3200, 42);
+  const postVoice = (operationId, target = voice) =>
+    call(
+      "/api/device/v1/voice",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/octet-stream",
+          "Content-Length": pcm.length,
+          "Idempotency-Key": operationId,
+          "Conversation-Handle": handle,
+          "EiPet-Speech": "1",
+        },
+      },
+      pcm,
+      target,
+    );
+  assert.equal(await postVoice(id, server), 404);
+  assert.equal(await postVoice(id), 200);
+  assert.equal(inputs[0].headers["Idempotency-Key"], id);
+  assert.equal(
+    inputs[0].body.every((byte) => byte === 0),
+    true,
+  );
+  assert.equal(inputs[1].headers["Idempotency-Key"], voiceTurnId(id));
+  assert.deepEqual(JSON.parse(inputs[1].body), {
+    text: "fixture sintética",
+    source: "voice",
+    handle,
+  });
+  assert.equal(await call(`/api/device/v1/speech/${id}`, {}, undefined, voice), 200);
+  assert.equal(await call(`/api/device/v1/speech/${id}`, {}, undefined, voice), 404);
+  const inFlight = postVoice(cancelledId);
+  await started;
+  assert.equal(
+    await call(
+      `/api/device/v1/operations/${cancelledId}`,
+      {
+        method: "DELETE",
+      },
+      undefined,
+      voice,
+    ),
+    204,
+  );
+  assert.equal(await inFlight, 502);
+  assert.equal(await postVoice(cancelledId), 409);
+  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 1);
 });
