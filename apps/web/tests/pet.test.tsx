@@ -3,9 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Phase } from "../app/machine";
 import { profiles } from "../app/mascotes/profiles";
+import { sample } from "../app/motion";
 import { palettes } from "../app/newcomers";
 import {
   catalog,
+  currentPet,
   defaults,
   idlePose,
   type Mascot,
@@ -13,6 +15,7 @@ import {
   type Pose,
   phaseState,
   pose,
+  quartet,
   stage,
   states,
   traits,
@@ -51,13 +54,14 @@ it("rejeita campos inesperados, versões, cenas e estilos fora do catálogo", ()
     for (const n of [-1, 0.1, 4, "1", null])
       expect(validPet({ ...defaults(), [k]: n })).toBe(false);
 });
-it.each(ids)("renderiza ambas as versões de %s em todos os estados", (id) => {
+it.each(ids)("renderiza perfis atuais e legados em cartoon de %s em todos os estados", (id) => {
   for (const state of Object.keys(states) as Pose["state"][]) {
     const renders = ["pixel", "cartoon"].map((style) => {
       const p = { ...defaults(id), style: style as "pixel" | "cartoon" };
       return renderToStaticMarkup(<Scene pet={p} look={pose(p, state)} />);
     });
-    expect(renders[0]).toContain("crispEdges");
+    expect(renders[0]).toContain("geometricPrecision");
+    expect(renders[0]).not.toContain("crispEdges");
     expect(renders[1]).toContain("geometricPrecision");
     for (const svg of renders) {
       expect(svg).toContain(`data-state="${state}"`);
@@ -149,5 +153,37 @@ it("oferece pose estática para cada candidato mesmo em prévia automática", ()
       const svg = renderToStaticMarkup(<Scene pet={pet} look={pose(pet, state)} automatic />);
       expect(svg).toContain('data-motion="still"');
     }
+  }
+});
+
+it("mantém IDs, apelidos e perfis legados, exibindo apenas cartoon", () => {
+  expect(quartet.map((id) => mascots[id])).toEqual(["Debug", "Mouse", "Code", "Fox"]);
+  for (const [i, id] of quartet.entries()) {
+    const old = {
+      ...defaults(id),
+      style: "pixel" as const,
+      name: ["Rebim", "Tamu", "Zíper", "Fagulha"][i],
+    };
+    expect(validPet(old)).toBe(true);
+    expect(currentPet(old)).toMatchObject({ mascot: id, name: mascots[id], style: "cartoon" });
+    expect(currentPet({ ...old, name: "Mimo" }).name).toBe("Mimo");
+    expect(old.style).toBe("pixel");
+  }
+});
+it.each(quartet)("respira, pisca e articula com amplitude crescente em %s", (id) => {
+  const energy = defaults(id).energy;
+  let previous = 0;
+  for (const intensity of [1, 2, 3]) {
+    const samples = Array.from({ length: 500 }, (_, i) =>
+      sample(i / 60, "breathe", energy, intensity),
+    );
+    const range = (k: "y" | "mouth" | "blink" | "breath" | "gaze") =>
+      Math.max(...samples.map((f) => f[k])) - Math.min(...samples.map((f) => f[k]));
+    expect(range("y")).toBeGreaterThan(previous + 1);
+    previous = range("y");
+    expect(range("blink")).toBeGreaterThan(0.85);
+    expect(range("mouth")).toBeGreaterThan(0.8);
+    expect(range("breath")).toBeGreaterThan(0.04);
+    expect(range("gaze")).toBeGreaterThan(2);
   }
 });

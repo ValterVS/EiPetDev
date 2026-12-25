@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Heart, Layers, Pause, Play, RotateCcw, Users } from "lucide-react";
+import { ArrowLeft, Heart, Pause, Play, RotateCcw, User, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Character } from "../characters";
@@ -7,6 +7,7 @@ import { palettes } from "../newcomers";
 import {
   catalog,
   defaults,
+  displayOrder,
   faces,
   type Mascot,
   mascots,
@@ -14,21 +15,22 @@ import {
   type Pose,
   type Preferences,
   pose,
+  quartet,
   scenes,
   states,
-  styles,
 } from "../pet";
 import { Line, Pick } from "../pet-controls";
 import { Scene } from "../scene";
 import { profiles } from "./profiles";
 import "./studio.css";
 
-const ids = Object.keys(mascots) as Mascot[];
+const ids = displayOrder;
 const key = "eipet.favoritos.v1";
-type Style = Preferences["style"];
+
 function Gallery({ selected, choose }: { selected: Mascot; choose: (id: Mascot) => void }) {
   const [stars, set] = useState<Mascot[]>([]);
   const [missing, temporary] = useState(false);
+  const [more, expand] = useState(false);
   const [filtered, filter] = useState(false);
   useEffect(() => {
     try {
@@ -52,15 +54,26 @@ function Gallery({ selected, choose }: { selected: Mascot; choose: (id: Mascot) 
     <section aria-label="Grade de candidatos">
       <div className="galleryTitle">
         <h2>
-          Candidatos <small>{ids.length}</small>
+          Mascotes <small>{filtered ? stars.length : more ? ids.length : quartet.length}</small>
         </h2>
+        <button
+          className="more"
+          type="button"
+          aria-expanded={more}
+          onClick={() => {
+            filter(false);
+            expand(!more);
+          }}
+        >
+          {more ? "Só os quatro" : "Ver todos (12)"}
+        </button>
         <button type="button" aria-pressed={filtered} onClick={() => filter(!filtered)}>
           <Heart /> Favoritos ({stars.length})
         </button>
       </div>
       <div className="roster">
         {ids
-          .filter((id) => !filtered || stars.includes(id))
+          .filter((id) => (filtered ? stars.includes(id) : more || quartet.includes(id)))
           .map((id) => (
             <div className="portrait" key={id}>
               <button
@@ -70,7 +83,7 @@ function Gallery({ selected, choose }: { selected: Mascot; choose: (id: Mascot) 
                 onClick={() => choose(id)}
               >
                 <svg aria-hidden="true" viewBox="-33 -31 66 62">
-                  <Character id={id} pixel={false} pose={pose(defaults(id), "idle")} />
+                  <Character id={id} pose={pose(defaults(id), "idle")} />
                 </svg>
                 {mascots[id]}
               </button>
@@ -98,7 +111,7 @@ function Gallery({ selected, choose }: { selected: Mascot; choose: (id: Mascot) 
     </section>
   );
 }
-function Sheet({ id, style }: { id: Mascot; style: Style | "both" }) {
+function Sheet({ id }: { id: Mascot }) {
   const p = profiles[id];
   return (
     <article className="sheet">
@@ -106,7 +119,7 @@ function Sheet({ id, style }: { id: Mascot; style: Style | "both" }) {
         {mascots[id]} <small>{p.say}</small>
       </h2>
       <p>
-        {p.kind} · {catalog[id].tone} · {style === "both" ? "Pixel art e cartoon" : styles[style]}
+        {p.kind} · {catalog[id].tone} · Cartoon 2D
       </p>
       <p>{catalog[id].description}</p>
       <dl>
@@ -141,19 +154,20 @@ export default function Compare() {
   const [a, chooseA] = useState<Mascot>("rebim");
   const [b, chooseB] = useState<Mascot>("ziper");
   const [target, edit] = useState<"A" | "B">("A");
-  const [dual, compare] = useState(false);
+  const [dual, compare] = useState(true);
   const [scene, background] = useState<Preferences["scene"]>("studio");
   const [intensity, adjust] = useState(2);
   const [speed, pace] = useState(1);
   const [state, setState] = useState<Pose["state"]>("idle");
   const [expression, express] = useState<"auto" | Pose["face"]>("auto");
   const [motion, move] = useState<"auto" | Pose["motion"]>("auto");
-  const [style, show] = useState<"both" | Style>("both");
+  const [playing, report] = useState(false);
   const [paused, pause] = useState(false);
   const [restart, reset] = useState(0);
   const [reduced, reduce] = useState(false);
   useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!media) return;
     function update() {
       reduce(media.matches);
     }
@@ -167,7 +181,9 @@ export default function Compare() {
       ? "Pose estática"
       : paused
         ? "Em pausa"
-        : "Em movimento";
+        : playing
+          ? "Em movimento"
+          : "Pose estática";
   const selected = target === "A" ? a : b;
   function choose(id: Mascot) {
     if (!dual) {
@@ -183,18 +199,7 @@ export default function Compare() {
       chooseB(id);
     }
   }
-  const shared = style === "both" ? "cartoon" : style;
-  const frames: [Mascot, Style][] = dual
-    ? [
-        [a, shared],
-        [b, shared],
-      ]
-    : style === "both"
-      ? [
-          [a, "pixel"],
-          [a, "cartoon"],
-        ]
-      : [[a, style]];
+  const frames = dual ? [a, b] : [a];
   return (
     <div className="app exhibit" data-reduced={reduced} data-paused={paused}>
       <header>
@@ -209,7 +214,7 @@ export default function Compare() {
         <div className="intro">
           <div>
             <h1>Estúdio de mascotes</h1>
-            <p>{ids.length} candidatos provisórios · A escolha final continua em aberto.</p>
+            <p>Debug, Mouse, Code e Fox · Cartoon 2D · Nomes provisórios.</p>
           </div>
           <div className="transport">
             <span className="playing" data-live={summary === "Em movimento"} aria-live="polite">
@@ -252,11 +257,10 @@ export default function Compare() {
                 onClick={() => {
                   compare(false);
                   edit("A");
-                  show("both");
                 }}
               >
-                <Layers />
-                Comparar estilos
+                <User />
+                Individual
               </button>
               <button
                 type="button"
@@ -264,7 +268,6 @@ export default function Compare() {
                 onClick={() => {
                   if (a === b) chooseB(a === "rebim" ? "ziper" : "rebim");
                   compare(true);
-                  show(shared);
                   edit("B");
                 }}
               >
@@ -273,13 +276,13 @@ export default function Compare() {
               </button>
             </div>
             <div className="pair" key={restart}>
-              {frames.map(([id, art], i) => {
-                const pet = { ...defaults(id), scene, style: art, intensity };
+              {frames.map((id, i) => {
+                const pet = { ...defaults(id), scene, intensity };
                 const look = pose(pet, state);
                 if (expression !== "auto") look.face = expression;
                 if (motion !== "auto") look.motion = motion;
                 return (
-                  <figure key={id + art}>
+                  <figure key={id}>
                     <figcaption>
                       {dual ? (
                         <button
@@ -293,9 +296,17 @@ export default function Compare() {
                       ) : (
                         <strong>{mascots[id]}</strong>
                       )}
-                      <small>{styles[art]} · 320 × 240</small>
+                      <small>Cartoon 2D · 320 × 240</small>
                     </figcaption>
-                    <Scene pet={pet} look={look} speed={speed} automatic={motion === "auto"} />
+                    <Scene
+                      pet={pet}
+                      look={look}
+                      paused={paused}
+                      reduced={reduced}
+                      onPlaying={i === 0 ? report : undefined}
+                      speed={speed}
+                      automatic={motion === "auto"}
+                    />
                   </figure>
                 );
               })}
@@ -323,16 +334,7 @@ export default function Compare() {
             </div>
           </div>
           <section aria-label="Ajustes da prévia" className="petForm">
-            {dual ? (
-              <Pick label="Estilo" values={styles} value={shared} change={show} />
-            ) : (
-              <Pick
-                label="Estilo"
-                values={{ both: "Lado a lado", ...styles }}
-                value={style}
-                change={show}
-              />
-            )}
+            <strong className="tuning">Ajustes da prévia</strong>
             <Pick label="Cenário" values={scenes} value={scene} change={background} />
             <Pick
               label="Expressão"
@@ -365,8 +367,8 @@ export default function Compare() {
         </div>
         <Gallery selected={selected} choose={choose} />
         <section className="notes" aria-label="Ficha dos candidatos">
-          <Sheet id={a} style={style} />
-          {dual && <Sheet id={b} style={style} />}
+          <Sheet id={a} />
+          {dual && <Sheet id={b} />}
         </section>
       </main>
     </div>

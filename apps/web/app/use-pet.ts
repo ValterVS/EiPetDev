@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import type { Device } from "./machine";
-import { cooldown, defaults, idlePose, type Pose, type Preferences, phaseState, pose } from "./pet";
+import {
+  cooldown,
+  currentPet,
+  defaults,
+  idlePose,
+  type Pose,
+  type Preferences,
+  phaseState,
+  pose,
+} from "./pet";
 
 // As mudanças valem na aba até o usuário confirmar a gravação.
 export function usePet(online: boolean, refresh: number) {
@@ -21,7 +30,7 @@ export function usePet(online: boolean, refresh: number) {
         if (stop.signal.aborted || index !== serial.current) return;
         count(result.bond);
         if (!edited.current && (!loaded.current || refresh === 0))
-          set(result.preferences ?? defaults());
+          set(currentPet(result.preferences));
         loaded.current = true;
       })
       .catch(() => {
@@ -48,7 +57,7 @@ export function usePet(online: boolean, refresh: number) {
       );
       if (action !== "reset") {
         edited.current = false;
-        set(result.preferences ?? defaults());
+        set(currentPet(result.preferences));
       }
       count(result.bond);
       tell(

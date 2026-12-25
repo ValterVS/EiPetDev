@@ -59,11 +59,26 @@ function Switch({ active, change, label }: { active: boolean; change: () => void
     />
   );
 }
-function Screen({ device, pet, look }: { device: Device; pet: Preferences; look: Pose }) {
+function Screen({
+  device,
+  pet,
+  look,
+  reduced,
+}: {
+  reduced: boolean;
+  device: Device;
+  pet: Preferences;
+  look: Pose;
+}) {
   return (
     <div className="case" data-phase={device.phase} data-reaction={device.reply?.reaction}>
       <div className="screen" style={{ aspectRatio: `${viewport.width}/${viewport.height}` }}>
-        <Scene pet={pet} look={look} />
+        <Scene
+          pet={pet}
+          look={look}
+          reduced={reduced}
+          automatic={!!pet.frequency || look.state !== "idle"}
+        />
         <div className="hud">
           <span role="status" className="phase">
             <i />
@@ -216,7 +231,7 @@ export default function Panel() {
                 {expanded ? <Minimize /> : <Maximize />}
               </button>
             </div>
-            <Screen device={device} look={look} pet={profile.pet} />
+            <Screen reduced={reduced} device={device} look={look} pet={profile.pet} />
             <div className="ideaTools">
               <button type="button" disabled={locked} onClick={() => open()}>
                 ＋ Nova ideia

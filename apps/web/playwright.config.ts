@@ -11,12 +11,27 @@ const server = { reuseExistingServer: false, timeout: 180000 };
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
-  reporter: "list",
+  reporter: process.env.GITHUB_ACTIONS ? [["list"], ["github"]] : "list",
   forbidOnly: !!process.env.CI,
-  use: {
-    baseURL,
-    launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
-  },
+  use: { baseURL },
+  projects: [
+    {
+      name: "chromium",
+      use: {
+        browserName: "chromium",
+        launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH },
+      },
+    },
+    ...(process.env.EIPET_WEBKIT === "1"
+      ? [
+          {
+            name: "webkit",
+            testMatch: "**/motion.spec.ts",
+            use: { browserName: "webkit" as const },
+          },
+        ]
+      : []),
+  ],
   webServer: [
     {
       ...server,

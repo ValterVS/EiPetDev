@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("compara os 24 protótipos por teclado, sem API, em desktop e celular", async ({ page }) => {
+test("compara os 12 personagens nos dois lados por teclado, sem API, em desktop e celular", async ({
+  page,
+}) => {
   const api: string[] = [];
   await page.route("**/api/**", (r) => {
     api.push(r.request().url());
@@ -12,25 +14,30 @@ test("compara os 24 protótipos por teclado, sem API, em desktop e celular", asy
   await expect(frames).toHaveCount(2);
   const box = await frames.first().boundingBox();
   expect([box?.width, box?.height]).toEqual([320, 240]);
-  for (const [n, id] of [
-    "rebim",
-    "tamu",
-    "lumia",
-    "ziper",
-    "brotim",
-    "fagulha",
-    "quina",
-    "molin",
-    "marola",
-    "pirua",
-    "malha",
-    "dobra",
-  ].entries()) {
-    const b = page.locator(".choose").nth(n);
-    await b.focus();
-    await page.keyboard.press("Enter");
-    await expect(b).toHaveAttribute("aria-pressed", "true");
-    for (const f of await frames.all()) await expect(f).toHaveAttribute("data-id", id);
+  await expect(page.locator(".choose")).toHaveText(["Debug", "Mouse", "Code", "Fox"]);
+  await page.getByRole("button", { name: "Ver todos (12)" }).click();
+  for (const side of ["A", "B"]) {
+    await page.getByRole("button", { name: new RegExp(`Editar ${side}`) }).click();
+    for (const [n, id] of [
+      "rebim",
+      "tamu",
+      "ziper",
+      "fagulha",
+      "lumia",
+      "brotim",
+      "quina",
+      "molin",
+      "marola",
+      "pirua",
+      "malha",
+      "dobra",
+    ].entries()) {
+      const b = page.locator(".choose").nth(n);
+      await b.focus();
+      await page.keyboard.press("Enter");
+      await expect(b).toHaveAttribute("aria-pressed", "true");
+      await expect(frames.nth(side === "A" ? 0 : 1)).toHaveAttribute("data-id", id);
+    }
   }
   await page.getByRole("button", { name: "Escutando" }).click();
   await page.getByLabel("Cenário").selectOption("lagoon");
@@ -38,15 +45,15 @@ test("compara os 24 protótipos por teclado, sem API, em desktop e celular", asy
   await page.getByRole("combobox", { name: "Animação", exact: true }).selectOption("bounce");
   await expect(frames.first()).toHaveAttribute("data-face", "curious");
   await expect(frames.last()).toHaveAttribute("data-scene", "lagoon");
-  await expect(frames.first().locator(".actor")).toHaveCSS("animation-name", "pet-jump");
+  await expect(frames.first()).toHaveAttribute("data-motion", "bounce");
   await page.getByRole("button", { name: "Pausar animação" }).click();
-  await expect(frames.last().locator(".actor")).toHaveCSS("animation-play-state", "paused");
-  await page.getByLabel("Estilo").selectOption("cartoon");
+  await expect(page.getByText("Em pausa")).toBeVisible();
+  await page.getByRole("button", { name: "Individual" }).click();
   await expect(frames).toHaveCount(1);
   await page.setViewportSize({ width: 360, height: 740 });
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Retomar animação" }).click();
-  await expect(frames.locator(".actor")).toHaveCSS("animation-name", "none");
+  await expect(frames.locator(".actor")).not.toHaveAttribute("transform", /.+/);
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(360);
   expect(api).toEqual([]);
 });
@@ -75,7 +82,7 @@ test("salva e apaga perfil e vínculo separadamente, respeita o histórico", asy
   await prefs.getByRole("button", { name: /Personalizar/ }).click();
   await prefs.locator(".cast button").nth(2).click();
   await prefs.getByLabel("Nome do mascote").fill("Luz");
-  await prefs.getByLabel("Estilo").selectOption("cartoon");
+  await expect(prefs.getByLabel("Estilo")).toHaveCount(0);
   await prefs.getByRole("combobox", { name: "Fala", exact: true }).selectOption("text");
   await prefs.locator("summary").click();
   await prefs.getByRole("slider", { name: "Energia" }).press("Home");
@@ -110,6 +117,6 @@ test("salva e apaga perfil e vínculo separadamente, respeita o histórico", asy
   await prefs.getByRole("button", { name: "Excluir personalização" }).click();
   await expect(prefs).toContainText("Personalização excluída.");
   await page.reload();
-  await expect(prefs).toContainText("Tamu");
+  await expect(prefs).toContainText("Mouse");
   expect((await (await request.get(path)).json()).preferences).toBeNull();
 });

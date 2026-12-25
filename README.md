@@ -1,6 +1,8 @@
 # EiPetDev
 
-**Etapa 04.1 — Estúdio de mascotes.** Abra [o estúdio de protótipos](http://127.0.0.1:3000/mascotes) com `pnpm dev`, inclusive sem API. Compare pixel art e cartoon em movimento ou dois dos 12 candidatos no mesmo cenário. Marque favoritos locais e [veja Rebim e Zíper em escuta](docs/evidencias/04.1/escuta.gif). No painel, use **Personalizar** logo abaixo do simulador. [Guia e capturas](docs/product/mascotes.md) · [Decisão técnica](docs/architecture/adr-005-mascotes.md). O nome, a arte e o estilo continuam provisórios.
+**Etapa 04.2 — Animação dos mascotes.** Com `pnpm dev`, abra [o estúdio](http://127.0.0.1:3000/mascotes) sem API. Compare Debug, Mouse, Code e Fox em cartoon 2D. Os nomes são provisórios. Os demais candidatos ficam em **Ver todos**. [Guia](docs/product/mascotes.md) · [Espera em movimento](docs/evidencias/04.2/idle.gif) · [Fala](docs/evidencias/04.2/talk.gif) · [ADR 005](docs/architecture/adr-005-mascotes.md).
+
+**Etapa 03.1 — LCDWIKI ES3C28P.** A validação USB inicial confirmou upload, memória, display e toque. Áudio, microfone, bateria, Wi-Fi e REST seguem pendentes na placa. O upload de bancada exige o alvo `es3c28p_lab`, a porta USB explícita e os pré-requisitos do [roteiro USB](docs/hardware/bring-up.md). Consulte o [registro de pinagem e divergências](docs/hardware/hipoteses.md).
 
 **Etapa 03 — Firmware e integração ESP32-S3.** Comece pelo [guia de macOS Apple Silicon e Windows](firmware/device/README.md). Execute `pnpm firmware` para o núcleo C++ e `pnpm device` para a integração isolada. O perfil genérico é exclusivo de compilação, com homologação física pendente. [Decisões e protocolo](docs/architecture/adr-004-dispositivo.md) · [Checklist da placa](docs/hardware/bring-up.md).
 
@@ -19,8 +21,8 @@ Com os servidores desligados, clone limpo na branch do PR e o ambiente Java 21 e
 ```powershell
 git status -sb
 git fetch origin
-git switch feat/pet-visual-refinement
-git pull --ff-only origin feat/pet-visual-refinement
+git switch feat/es3c28p-bringup-animation
+git pull --ff-only origin feat/es3c28p-bringup-animation
 pnpm.cmd install --frozen-lockfile
 pnpm.cmd db:up
 $env:EIPET_PROVIDER = 'simulated'
@@ -47,7 +49,7 @@ winget install -e --id Gyan.FFmpeg
 Em um novo PowerShell, clone a branch de revisão. Após integração, use a branch principal.
 
 ```powershell
-git clone --branch feat/pet-visual-refinement https://github.com/ValterVS/EiPetDev.git
+git clone --branch feat/es3c28p-bringup-animation https://github.com/ValterVS/EiPetDev.git
 Set-Location EiPetDev
 ```
 
@@ -91,7 +93,7 @@ Instale Docker Desktop para Apple Silicon. Com Homebrew e nvm disponíveis, use 
 ```sh
 brew install --cask temurin@21
 brew install ffmpeg
-git clone --branch feat/pet-visual-refinement https://github.com/ValterVS/EiPetDev.git
+git clone --branch feat/es3c28p-bringup-animation https://github.com/ValterVS/EiPetDev.git
 cd EiPetDev
 nvm install 24.22.3
 nvm use 24.22.3
@@ -134,7 +136,7 @@ A API escuta em 127.0.0.1:8090. Use `GET /api/health` para saúde e `GET /api/v2
 | `pnpm contract`                    | Contratos e respostas dos serviços reais em loopback              |
 | `pnpm e2e`                         | Contratos e cenários Playwright 1.66.1 com sinal sintético        |
 
-Antes do E2E, prepare também o [ambiente nativo de firmware](firmware/device/README.md). Depois, execute `pnpm --filter web exec playwright install chromium`. Se já houver Chromium compatível, é possível definir PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. Feche os servidores das portas 3000 e 8090. Os comandos de integração da raiz criam PostgreSQL isolado com nome único, porta dinâmica e dados em tmpfs. O encerramento afeta só esse projeto temporário. Não rode testes de exclusão diretamente em um banco pessoal. A [CI](.github/workflows/ci.yml) usa o build web de produção, fixtures e serviços locais.
+Antes do E2E, prepare também o [ambiente nativo de firmware](firmware/device/README.md). Depois, execute `pnpm --filter web exec playwright install chromium`. Se já houver Chromium compatível, é possível definir PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH. Feche os servidores das portas 3000 e 8090. Os comandos de integração da raiz criam PostgreSQL isolado com nome único, porta dinâmica e dados em tmpfs. O encerramento afeta só esse projeto temporário. Não rode testes de exclusão diretamente em um banco pessoal. A CI também repete os testes de animação no WebKit. A [CI](.github/workflows/ci.yml) usa o build web de produção, fixtures e serviços locais.
 
 ## Problemas frequentes
 

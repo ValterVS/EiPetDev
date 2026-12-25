@@ -38,3 +38,13 @@ A espera do painel é econômica e obedece ao intervalo de gestos. Herdar essa p
 O relógio é o das animações CSS do navegador. As partes do SVG animam transformações e opacidade, sem temporizador de rede nem renderização React por quadro. Pausar mantém a posição com `animation-play-state`. Reiniciar recria apenas a dupla. A preferência de movimento reduzido, a intensidade zero ou a escolha Parado suprimem o movimento. Em ausência de suporte o SVG já representa a pose. Favoritos locais são independentes das preferências persistidas.
 
 Os oito IDs foram acrescentados ao final do catálogo C++, mantendo os ordinais dos quatro primeiros. Há limites de compilação de 16 bytes por perfil e 192 bytes para o conjunto. Os SVGs e os controles da prévia ficam na web. As sugestões de camadas e sprites das fichas são hipóteses para medições futuras. Nenhum driver físico foi adicionado.
+
+## Revisão 04.2 · Relógio de animação independente do CSS
+
+A direção visual passou a ser cartoon 2D. O painel e o estúdio compartilham `Scene` e `useMotion`. Os nomes provisórios Debug, Mouse, Code e Fox correspondem aos IDs originais rebim, tamu, ziper e fagulha. O contrato de preferências v1 continua lendo os dois valores históricos de estilo. A adaptação é local e só persiste em gravação explícita.
+
+O relato de imagem estática no Mac motivou substituir os ciclos de keyframes CSS por transformações SVG diretas. A cada `requestAnimationFrame`, o relógio virtual avança com o delta limitado a 100 ms e multiplicado pela velocidade. A função pura `sample` calcula deslocamento do corpo, respiração, piscada, olhar, boca, detalhes e sinais. O renderizador mantém referências aos grupos da cena, sem rede ou renderização React por quadro. O CSS apenas suaviza mudanças de postura. A indicação de reprodução requer avanço efetivo do relógio.
+
+Pausar e ocultar a página interrompem o relógio. Retomar preserva a fase. Reiniciar recria os quadros. Movimento reduzido e intensidade zero removem transformações dinâmicas. O modo Parado também mantém a cena estática. Sem JavaScript, o HTML já contém o SVG. No painel, frequência zero desliga o movimento ocioso e os gestos espontâneos. O retorno de uma conversa, os estados operacionais e a fala continuam sob controle do fluxo existente.
+
+A regressão de abertura exige mudança de geometria durante cinco janelas em 15,4 segundos e comparação entre imagens. O teste de fala mede a altura da boca dos quatro personagens. A CI inclui Chromium e WebKit no Linux. A causa exata no equipamento do proprietário e a homologação no Safari/macOS continuam abertas.
