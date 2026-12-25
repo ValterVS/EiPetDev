@@ -19,6 +19,7 @@ struct Job {
 };
 struct Result {
   Request kind;
+  uint32_t stackFreeBytes = 0;
   bool ok = false;
   char handle[37]{}, speech[481]{}, profile[1024]{};
   bool celebrate = false;

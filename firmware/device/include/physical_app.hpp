@@ -34,6 +34,7 @@ bool pending = false, cancelled = false, cancellation = false, dirty = true, pus
 bool storage = false, touchReady = false, knownOnline = false;
 uint32_t joinedAt = 0, scanAt = 0, frameAt = 0, lastPoll = 0, stateAt = 0;
 uint32_t profileAt = 0, frames = 0, maxFrameUs = 0, maxTouchUs = 0, minNetHeap = UINT32_MAX;
+uint32_t minRestStack = UINT32_MAX, restJobs = 0, minTurnStack = UINT32_MAX, restTurns = 0;
 std::atomic<unsigned> wifiReason{0};
 std::atomic<bool> wifiAssociated{false};
 unsigned mascot = 0, scene = 0, intensity = 2, frequency = 2, bond = 0;
@@ -53,6 +54,8 @@ void work(void *data) {
   volatile char *p = job->token;
   for (size_t i = 0; i < sizeof(job->token); ++i) p[i] = 0;
   delete job;
+  // Na porta ESP-IDF o high-water mark é informado em bytes.
+  result.stackFreeBytes = uxTaskGetStackHighWaterMark(nullptr);
   xQueueSend(results, &result, portMAX_DELAY);
   vTaskDelete(nullptr);
 }
@@ -93,6 +96,12 @@ void service(uint32_t now) {
     minNetHeap = std::min(minNetHeap, ESP.getFreeHeap());
   Result result{};
   if (results && xQueueReceive(results, &result, 0) == pdTRUE) {
+    minRestStack = std::min(minRestStack, result.stackFreeBytes);
+    ++restJobs;
+    if (result.kind == Request::Turn) {
+      minTurnStack = std::min(minTurnStack, result.stackFreeBytes);
+      ++restTurns;
+    }
     if (result.kind == Request::Cancel) {
       cancellation = false;
       notice = result.ok ? "Cancelamento solicitado" : "Cancelamento local";
@@ -423,6 +432,10 @@ void console() {
           static_cast<unsigned long>(maxTouchUs), WiFi.status() == WL_CONNECTED);
       if (minNetHeap == UINT32_MAX) Serial.println("n/a");
       else Serial.println(minNetHeap);
+      if (restJobs) Serial.printf("rest_jobs=%lu rest_stack_min_bytes=%lu\n",
+          static_cast<unsigned long>(restJobs), static_cast<unsigned long>(minRestStack));
+      if (restTurns) Serial.printf("rest_turns=%lu rest_turn_stack_min_bytes=%lu\n",
+          static_cast<unsigned long>(restTurns), static_cast<unsigned long>(minTurnStack));
     } else if (!strncmp(line, "clock ", 6)) {
       char *end = nullptr;
       const auto epoch = strtoull(line + 6, &end, 10);
