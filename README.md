@@ -2,7 +2,7 @@
 
 **Etapa 04.2 — Animação dos mascotes.** Com `pnpm dev`, abra [o estúdio](http://127.0.0.1:3000/mascotes) sem API. Compare Debug, Mouse, Code e Fox em cartoon 2D. Os nomes são provisórios. Os demais candidatos ficam em **Ver todos**. [Guia](docs/product/mascotes.md) · [Espera em movimento](docs/evidencias/04.2/idle.gif) · [Fala](docs/evidencias/04.2/talk.gif) · [ADR 005](docs/architecture/adr-005-mascotes.md).
 
-**Etapa 03.1 — LCDWIKI ES3C28P.** A placa chegou. A homologação física segue pendente. O primeiro upload de bancada exige o alvo `es3c28p_lab`, a porta USB explícita e os pré-requisitos do [roteiro USB](docs/hardware/bring-up.md). Consulte o [registro de pinagem e divergências](docs/hardware/hipoteses.md). A bancada usa apenas USB e é separada do emulador e do alvo genérico.
+**Etapa 03.1 — LCDWIKI ES3C28P.** A validação USB inicial confirmou upload, memória, display e toque. Áudio, microfone, bateria, Wi-Fi e REST seguem pendentes na placa. O upload de bancada exige o alvo `es3c28p_lab`, a porta USB explícita e os pré-requisitos do [roteiro USB](docs/hardware/bring-up.md). Consulte o [registro de pinagem e divergências](docs/hardware/hipoteses.md).
 
 **Etapa 03 — Firmware e integração ESP32-S3.** Comece pelo [guia de macOS Apple Silicon e Windows](firmware/device/README.md). Execute `pnpm firmware` para o núcleo C++ e `pnpm device` para a integração isolada. O perfil genérico é exclusivo de compilação, com homologação física pendente. [Decisões e protocolo](docs/architecture/adr-004-dispositivo.md) · [Checklist da placa](docs/hardware/bring-up.md).
 

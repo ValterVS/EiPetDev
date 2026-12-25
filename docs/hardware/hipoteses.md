@@ -1,6 +1,6 @@
 # LCDWIKI ES3C28P · Registro de evidências
 
-**A placa chegou. A homologação física ainda não começou.** O proprietário identificou visualmente a inscrição LCDWIKI ES3C28P, ESP32-S3, 2,8", 240 × 320 e touch capacitivo. Não há leitura da revisão da PCB, inspeção dos CIs, ensaio elétrico ou confirmação por software da unidade. O [anúncio](https://pt.aliexpress.com/item/1005012626170822.html) descrevia a variante With Speaker. Nenhuma gravação, conexão de bateria ou ligação de fios foi feita nesta entrega.
+**Primeiro upload USB concluído.** O proprietário identificou visualmente a inscrição LCDWIKI ES3C28P, ESP32-S3, 2,8", 240 × 320 e touch capacitivo. O [anúncio](https://pt.aliexpress.com/item/1005012626170822.html) descrevia a variante With Speaker. O [registro de bancada](bring-up.md#evidências-da-primeira-sessão-usb-em-24122026) traz os dados observados de boot e memória. A revisão da PCB, a inspeção dos CIs e o ensaio elétrico seguem pendentes.
 
 ## Fontes do fabricante
 

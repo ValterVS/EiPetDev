@@ -1,6 +1,6 @@
 # Primeiro laboratório LCDWIKI ES3C28P
 
-**PENDING_HARDWARE · placa recebida, homologação física pendente.** A inspeção inicial preserva o firmware de fábrica. Use apenas a conexão USB. O primeiro upload segue os pré-requisitos de bancada abaixo.
+**Validação física inicial concluída em 24/12/2026.** Upload, serial, display e toque foram validados via USB na unidade de bancada. A homologação dos demais recursos segue pendente. A inspeção inicial abaixo descreve a etapa anterior ao primeiro upload.
 
 ## Inspeção inicial, quando autorizada
 
@@ -39,7 +39,7 @@ Para a bancada autorizada neste Mac, o script aceita exclusivamente o alvo `uplo
 pio run -d firmware/device -e es3c28p_lab -t upload --upload-port /dev/cu.usbmodem101
 ```
 
-A enumeração USB e a simulação de upload do SCons confirmaram a porta e o comando de bancada. A simulação mostrou gravação nos offsets `0x0000`, `0x8000`, `0xe000` e `0x10000`, sem opção de apagamento integral. A revisão da placa, a memória física e a recuperação da imagem de fábrica seguem sem confirmação. Display e toque aguardam ensaio na unidade.
+A enumeração USB e a simulação de upload do SCons confirmaram a porta e o comando de bancada antes da primeira gravação.
 
 ## Laboratório após instalação autorizada
 
@@ -52,6 +52,23 @@ O alvo `es3c28p_lab` tem comandos ASCII por linha na serial USB a 115200. Inicia
 7. **Display.** Após `info`, envie `lcd`. Confira borda branca contínua, seta de topo, cantos 1 a 4 no sentido horário, 320 × 240 em paisagem. `rotate` alterna as duas orientações paisagem. `rgb` mostra barras vermelha, verde, azul, branca e preta com moldura amarela. Verifique inversão, cores, corte e cintilação. `dim` e `bright` usam 32/255 e 160/255, com 96/255 ao abrir. Use `back` e `off` ao encerrar.
 8. **Touch.** `touch` pode ser usado só com a serial ou após `lcd`. Compare coordenadas brutas e lógicas. Toque e solte os quatro alvos em sequência. O teste de calibração exige acerto a até 16 pixels por eixo nos centros (22,22), (297,22), (297,217), (22,217). Verifique a indicação 4/4. Teste dois contatos apenas se disponíveis. VOLTAR aceita um toque único em x de 104 a 215 e y de 178 a 225. Use `back` se o sensor falhar. Repita após `rotate`. Não há correção automática nem persistência dos desvios.
 9. **Wi-Fi.** Após `off`, use `wifi` em ambiente permitido. A varredura passiva assíncrona imprime só a quantidade de redes. Zero é um resultado possível. Não solicita senha, não faz associação nem chama a API. O teste desliga o rádio ao terminar, em erro, por `back` ou após 12 s. Associação e alcance continuam pendentes.
+
+## Evidências da primeira sessão USB em 24/12/2026
+
+- O proprietário autorizou esta gravação sem backup da imagem original. O `es3c28p_lab` no commit `b9907c1` gravou as quatro regiões previstas em `/dev/cu.usbmodem101`. O esptool verificou cada região e reiniciou a unidade via RTS. A gravação apagou apenas os setores a reescrever. Não foi necessário procedimento de recuperação.
+- O esptool identificou ESP32-S3 QFN56 revisão v0.2 e PSRAM embarcada de 8 MiB. A serial em 115200 baud mostrou `USB_UART_CHIP_RESET`, `SPI_FAST_FLASH_BOOT` e o console do laboratório. `info` retornou dois núcleos, flash de 16 MiB (16.777.216 bytes), heap de PSRAM de 8.386.295 bytes e heap livre de 334.332 bytes. O firmware imprime `rev=0`. A revisão da PCB continua pendente.
+- O monitor enviou `lcd`, `rgb`, `rotate` e `touch`. Na primeira sessão, a serial voltou à espera após 60 s, sem erros do laboratório ou coordenadas registradas.
+
+### Validação manual com o proprietário
+
+- O display acendeu, mostrou texto e continuou em paisagem após `rotate`. Em `lcd`, o fundo apareceu branco em vez de preto. Em `rgb`, apareceram ciano, magenta, amarelo, preto e branco. A sequência caracteriza inversão de cores no ensaio. O giro visual de 180°, a moldura da área útil e a ausência de cortes ou cintilação ficaram sem confirmação.
+- O proprietário confirmou a resposta física nos quatro alvos, e a serial confirmou `4/4 alvos OK`. As leituras aceitas, em ordem, foram `(36,291) → (28,36)`, `(38,24) → (295,38)`, `(225,21) → (298,225)` e `(223,293) → (26,223)`. O centro reportou `(120,144) → (175,120)`. Cada par mostra a leitura bruta e a posição lógica em paisagem. Não houve erro serial no ensaio.
+
+### Revalidação após a correção de cores
+
+- O upload de `es3c28p_lab` com a correção do commit `a10561e` foi concluído em `/dev/cu.usbmodem101`. O firmware envia `INVON` após iniciar o ILI9341V. Na mesma unidade, o proprietário confirmou fundo preto em `lcd`, barras vermelha, verde, azul, branca e preta na ordem esperada em `rgb`, giro de 180° em paisagem e moldura completa com os quatro cantos visíveis, sem cortes ou cintilação.
+- Após o giro, o touchscreen passou novamente em `4/4 alvos OK`. As coordenadas lógicas aceitas foram `(26,15)`, `(284,38)`, `(310,220)` e `(26,211)`. A serial a 115200 baud não reportou erros.
+- A validação foi visual e pela serial, com registro textual. Áudio, microfone, bateria, Wi-Fi e REST ainda não foram validados na placa. A revisão física da PCB e a divergência documental sobre U6 também seguem pendentes.
 
 ## Etapas posteriores sem implementação neste laboratório
 
