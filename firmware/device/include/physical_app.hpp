@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #include <Wire.h>
 #include <esp_wifi.h>
+#include <atomic>
 #include <sys/time.h>
 #include "es3c28p.hpp"
 #include "physical_art.hpp"
@@ -33,6 +34,8 @@ bool pending = false, cancelled = false, cancellation = false, dirty = true, pus
 bool storage = false, touchReady = false, knownOnline = false;
 uint32_t joinedAt = 0, scanAt = 0, frameAt = 0, lastPoll = 0, stateAt = 0;
 uint32_t profileAt = 0, frames = 0, maxFrameUs = 0, maxTouchUs = 0, minNetHeap = UINT32_MAX;
+std::atomic<unsigned> wifiReason{0};
+std::atomic<bool> wifiAssociated{false};
 unsigned mascot = 0, scene = 0, intensity = 2, frequency = 2, bond = 0;
 QueueHandle_t results = nullptr;
 const char *notice = "";
@@ -85,7 +88,8 @@ void applyProfile(const char *json) {
   strlcpy(name, p["name"] | "", sizeof(name));
 }
 void service(uint32_t now) {
-  if (pending || cancellation) minNetHeap = std::min(minNetHeap, ESP.getFreeHeap());
+  if (scanning || connecting || pending || cancellation)
+    minNetHeap = std::min(minNetHeap, ESP.getFreeHeap());
   Result result{};
   if (results && xQueueReceive(results, &result, 0) == pdTRUE) {
     if (result.kind == Request::Cancel) {
@@ -103,7 +107,8 @@ void service(uint32_t now) {
       } else if (result.kind == Request::Profile) {
         if (result.ok) {
           applyProfile(result.profile);
-          if (storage && nvs.getString("profile") != result.profile)
+          if (storage && (!nvs.isKey("profile") ||
+              nvs.getString("profile") != result.profile))
             nvs.putString("profile", result.profile);
         } else { ready = false; serviceRetry.failed(now); state(Mood::Offline, now); }
       } else if (!cancelled) {
@@ -130,13 +135,22 @@ void service(uint32_t now) {
 }
 void startWifi(const Network &selected, uint32_t now) {
   WiFi.mode(WIFI_STA);
-  WiFi.disconnect(false, false);
+  wifiReason.store(0);
+  wifiAssociated.store(false);
   WiFi.begin(selected.ssid, selected.password);
   joinedAt = now;
   connecting = true;
   ready = false;
   notice = "Conectando";
   dirty = true;
+}
+const char *wifiFailure(wl_status_t status, unsigned reason, bool associated) {
+  if (reason == WIFI_REASON_AUTH_FAIL || reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+      reason == WIFI_REASON_HANDSHAKE_TIMEOUT || status == WL_CONNECT_FAILED)
+    return "Autenticacao falhou: confira a senha";
+  if (reason == WIFI_REASON_NO_AP_FOUND) return "Rede 2.4 GHz nao encontrada";
+  if (associated) return "Wi-Fi associou, sem endereco IP";
+  return "Tempo de Wi-Fi esgotado";
 }
 void radio(uint32_t now) {
   if (scanning) {
@@ -163,14 +177,20 @@ void radio(uint32_t now) {
       notice = storage && nvs.putBytes("wifi", &network, sizeof(network)) == sizeof(network)
           ? "Wi-Fi conectado" : "Wi-Fi conectado sem salvar";
     } else notice = "Wi-Fi conectado";
+    Serial.printf("WiFi conectado: heap=%u psram_free=%u\n",
+        ESP.getFreeHeap(), ESP.getFreePsram());
     dirty = true;
   } else if (connecting && (status == WL_CONNECT_FAILED || now - joinedAt >= 15000)) {
     connecting = false;
+    const auto reason = wifiReason.load();
+    const bool associated = wifiAssociated.load();
+    Serial.printf("WiFi falhou: status=%u motivo=%u associado=%u\n",
+        unsigned(status), reason, unsigned(associated));
     WiFi.disconnect();
     eraseNetwork(candidate);
     joining = false;
     wifiRetry.failed(now);
-    notice = status == WL_CONNECT_FAILED ? "Falha: verifique a senha" : "Tempo de Wi-Fi esgotado";
+    notice = wifiFailure(status, reason, associated);
     dirty = true;
   } else if (!connecting && status != WL_CONNECTED && network.ssid[0] && wifiRetry.due(now)) {
     startWifi(network, now);
@@ -396,10 +416,12 @@ void console() {
     if (c != '\r' && c != '\n') { if (n < sizeof(line) - 1) line[n++] = c; continue; }
     line[n] = 0;
     if (!strcmp(line, "metrics")) {
-      Serial.printf("uptime_ms=%lu frames=%lu heap=%u psram_free=%u art_bytes=%u max_frame_us=%lu max_touch_us=%lu net_min_heap=%lu\n",
+      Serial.printf("uptime_ms=%lu frames=%lu heap=%u psram_free=%u art_bytes=%u max_frame_us=%lu max_touch_us=%lu wifi=%u net_min_heap=",
           millis(), static_cast<unsigned long>(frames), ESP.getFreeHeap(), ESP.getFreePsram(),
           unsigned(art.pixels ? artWidth * artHeight * 2 : 0), static_cast<unsigned long>(maxFrameUs),
-          static_cast<unsigned long>(maxTouchUs), static_cast<unsigned long>(minNetHeap));
+          static_cast<unsigned long>(maxTouchUs), WiFi.status() == WL_CONNECTED);
+      if (minNetHeap == UINT32_MAX) Serial.println("n/a");
+      else Serial.println(minNetHeap);
     } else if (!strncmp(line, "clock ", 6)) {
       char *end = nullptr;
       const auto epoch = strtoull(line + 6, &end, 10);
@@ -429,18 +451,28 @@ void setup() {
   Wire.setTimeOut(10);
   storage = nvs.begin("eipet-physical");
   if (storage) {
-    nvs.getBytes("wifi", &network, sizeof(network));
-    nvs.getBytes("backend", &backend, sizeof(backend));
+    if (nvs.isKey("wifi") && nvs.getBytesLength("wifi") == sizeof(network))
+      nvs.getBytes("wifi", &network, sizeof(network));
+    if (nvs.isKey("backend") && nvs.getBytesLength("backend") == sizeof(backend))
+      nvs.getBytes("backend", &backend, sizeof(backend));
     network.ssid[32] = network.password[63] = backend.host[128] = backend.token[96] = 0;
     overrideMascot = nvs.getBool("petLocal");
     mascot = nvs.getUChar("pet", 0) % 4;
     muted = nvs.getBool("muted");
-    applyProfile(nvs.getString("profile").c_str());
+    if (nvs.isKey("profile")) applyProfile(nvs.getString("profile").c_str());
   }
   const bool buffer = art.begin();
   results = xQueueCreate(3, sizeof(Result));
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
+  WiFi.onEvent([](arduino_event_id_t event, arduino_event_info_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_CONNECTED) wifiAssociated.store(true);
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED) {
+      if (info.wifi_sta_disconnected.reason != WIFI_REASON_ASSOC_LEAVE)
+        wifiReason.store(info.wifi_sta_disconnected.reason);
+      wifiAssociated.store(false);
+    }
+  });
   const auto now = millis();
   wifiRetry.reset(now);
   serviceRetry.reset(now);
