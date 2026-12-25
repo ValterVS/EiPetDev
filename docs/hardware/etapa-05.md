@@ -49,3 +49,9 @@ Até a homologação desta etapa na unidade, os resultados de compilação e dos
 - O commit `7fa9598` elevou a pilha da tarefa TLS de 12 para 24 KiB. A compilação e a proteção de upload passaram. O certificado continua obrigatório. A correção precisa ser gravada e validada na unidade para concluir o ensaio físico.
 
 - Na revalidação, a imagem `0dab0c10` completou HTTPS autenticado (`hello` 200) e três turnos simulados (HTTP 200). Nos turnos 2 e 3, o gateway confirmou o mesmo identificador de conversa. O proprietário observou animação de reação e a resposta textual. Após desligar o listener HTTPS, a placa exibiu indisponibilidade; após reabrir, voltou a receber resposta no turno 3, sem reenvio automático. A serial reportou 237.976 ms de atividade sem reinicialização ou estouro observado. O heap mínimo amostrado durante a rede foi 216.052 bytes e não mede a margem da pilha. A instrumentação separada de high-water mark compilou e aguarda gravação autorizada.
+
+### Encerramento da homologação física da Etapa 05
+
+- A imagem instrumentada `fe53f254` (941.824 bytes) foi gravada em `/dev/cu.usbmodem11301`. O gateway registrou os 10 turnos consecutivos pedidos e um adicional, todos com HTTP 200, provedor simulado e o mesmo identificador de conversa. A serial registrou 11 tarefas de turno concluídas e 22 operações REST no total.
+- A margem mínima de pilha de `device-rest` foi de **11.892 bytes** dos 24.576 alocados, tanto nos turnos quanto no conjunto das operações. O heap livre foi de 290.428 bytes em repouso antes e depois da série. O mínimo amostrado durante a rede foi de 215.760 bytes.
+- Até a amostra final em 89.813 ms de uptime, não foram observados reinícios, estouros de pilha ou falhas de alocação. Esse resultado encerra o ensaio previsto para a Etapa 05 na unidade testada. A recuperação do gateway, a continuidade e as reações já haviam sido validadas na sessão anterior. O ensaio não incluiu áudio, bateria, IA paga ou permanência prolongada.
