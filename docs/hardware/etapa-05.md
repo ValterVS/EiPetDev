@@ -42,3 +42,8 @@ Até a homologação desta etapa na unidade, os resultados de compilação e dos
 - No primeiro boot, a biblioteca Preferences emitiu avisos de chaves `wifi`, `backend` e `profile` ausentes. A correção trata a ausência como estado inicial, diferencia a situação da conexão Wi-Fi e acrescenta às métricas estado Wi-Fi e heap mínimo durante busca e associação. Os diagnósticos de rede registram apenas estado e motivo numérico, sem nome de rede ou senha. O transporte REST continuou bloqueado durante esta sessão.
 
 - Na repetição com `afa79b7` (binário de 746.832 bytes, mesma porta), a serial confirmou conexão e obtenção de IP. Após desligar e religar o USB, a serial reportou `wifi=1` aos 7,513 s, sem redigitação da senha. O timeout anterior não se repetiu. Queda do ponto de acesso com a placa ligada ficou sem ensaio. REST permaneceu bloqueado (`CA=0`).
+
+### Ensaio REST com CA pública
+
+- Na mesma porta, o binário de 941.584 bytes foi gravado com a CA pública de bancada. O boot confirmou `CA=1`, Wi-Fi e configuração UTC. Após a configuração da credencial, a serial reportou estouro da pilha da tarefa `device-rest` no primeiro handshake, com reinícios. Nenhuma resposta REST da unidade foi confirmada nessa imagem.
+- O commit `7fa9598` elevou a pilha da tarefa TLS de 12 para 24 KiB. A compilação e a proteção de upload passaram. O certificado continua obrigatório. A correção precisa ser gravada e validada na unidade para concluir o ensaio físico.
