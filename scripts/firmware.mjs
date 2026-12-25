@@ -10,6 +10,7 @@ mkdirSync(new URL("../firmware/device/.pio/", import.meta.url), { recursive: tru
 const suffix = process.platform === "win32" ? ".exe" : "";
 for (const [src, name] of [
   ["test/native.cpp", "check"],
+  ["test/physical.cpp", "check-physical"],
   ["src/native.cpp", "emulator"],
 ]) {
   const out = `.pio/${name}${suffix}`;
@@ -26,5 +27,5 @@ for (const [src, name] of [
     "-o",
     out,
   );
-  if (name === "check") run(out);
+  if (name.startsWith("check")) run(out);
 }
