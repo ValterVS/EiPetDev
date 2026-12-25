@@ -61,6 +61,7 @@ class DeviceLab {
     private final Operations operations;
     private final Ideas ideas;
     private final Ledger ledger;
+    private final PetController pet;
     // Um emulador por processo. Somente os identificadores que ele mesmo criou.
     private final Map<UUID, Cursor> cursors = new LinkedHashMap<>();
 
@@ -68,10 +69,11 @@ class DeviceLab {
 
     record Input(String text, String source, UUID handle) {}
 
-    DeviceLab(Operations operations, Ideas ideas, Ledger ledger) {
+    DeviceLab(Operations operations, Ideas ideas, Ledger ledger, PetController pet) {
         this.operations = operations;
         this.ideas = ideas;
         this.ledger = ledger;
+        this.pet = pet;
     }
 
     @GetMapping("/hello")
@@ -92,6 +94,11 @@ class DeviceLab {
 
     private UUID operation(UUID id) {
         return UUID.nameUUIDFromBytes(("device-lab:" + id).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @GetMapping("/profile")
+    PetController.Profile profile() {
+        return pet.get();
     }
 
     @PostMapping(value = "/audio", consumes = "application/octet-stream")

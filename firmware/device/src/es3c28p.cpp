@@ -1,3 +1,6 @@
+#ifdef EIPET_PHYSICAL
+#include "physical_app.hpp"
+#else
 // Laboratório USB local. Sem serviço REST, credenciais, gravação ou teste automático.
 #include "es3c28p.hpp"
 #include <Adafruit_ILI9341.h>
@@ -243,3 +246,4 @@ void loop() {
   }
   delay(1);
 }
+#endif

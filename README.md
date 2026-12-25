@@ -1,5 +1,7 @@
 # EiPetDev
 
+**Etapa 05 — Interface física e conectividade.** O perfil `es3c28p_physical` acrescenta cartoon 2D animado, configuração de Wi-Fi por toque e laboratório REST por gateway HTTPS opt-in. A unidade de bancada concluiu o ensaio físico com o backend simulado. Veja a [arquitetura](docs/architecture/adr-006-dispositivo-fisico.md) e o [registro de bancada](docs/hardware/etapa-05.md).
+
 **Etapa 04.2 — Animação dos mascotes.** Com `pnpm dev`, abra [o estúdio](http://127.0.0.1:3000/mascotes) sem API. Compare Debug, Mouse, Code e Fox em cartoon 2D. Os nomes são provisórios. Os demais candidatos ficam em **Ver todos**. [Guia](docs/product/mascotes.md) · [Espera em movimento](docs/evidencias/04.2/idle.gif) · [Fala](docs/evidencias/04.2/talk.gif) · [ADR 005](docs/architecture/adr-005-mascotes.md).
 
 **Etapa 03.1 — LCDWIKI ES3C28P.** A validação USB inicial confirmou upload, memória, display e toque. Áudio, microfone, bateria, Wi-Fi e REST seguem pendentes na placa. O upload de bancada exige o alvo `es3c28p_lab`, a porta USB explícita e os pré-requisitos do [roteiro USB](docs/hardware/bring-up.md). Consulte o [registro de pinagem e divergências](docs/hardware/hipoteses.md).

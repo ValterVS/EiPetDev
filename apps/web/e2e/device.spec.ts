@@ -4,6 +4,7 @@ import SwaggerParser from "@apidevtools/swagger-parser";
 import { expect, test } from "@playwright/test";
 import Ajv from "ajv/dist/2020";
 import contract from "../../../packages/contracts/openapi.device.v1.json";
+import panelContract from "../../../packages/contracts/openapi.v3.json";
 
 const base = contract.servers[0].url;
 const auth = { Authorization: `Bearer ${process.env.EIPET_DEVICE_TOKEN}` };
@@ -41,6 +42,15 @@ test("contrato e escopo do laboratório", async () => {
     expect(r.status).toBe(401);
     expect(ajv.validate(contract.components.schemas.Failure, await r.json())).toBe(true);
   }
+  expect((await fetch(`${base}/profile`)).status).toBe(401);
+  const profile = await fetch(`${base}/profile`, { headers: auth });
+  expect(profile.status).toBe(200);
+  const profileSchema = new Ajv();
+  for (const [name, schema] of Object.entries(panelContract.components.schemas))
+    profileSchema.addSchema(schema, `#/components/schemas/${name}`);
+  expect(profileSchema.validate("#/components/schemas/PetProfile", await profile.json())).toBe(
+    true,
+  );
   for (const path of ["v3/pet", "v3/ideas", "v3/accounting", "v2/settings", "v2/history"]) {
     expect((await fetch(`http://127.0.0.1:8090/api/${path}`, { headers: auth })).status).toBe(403);
   }

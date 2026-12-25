@@ -24,3 +24,4 @@ Thumbs.db
 .pio/
 *.pem
 *.key
+firmware/device/include/physical_ca.local.hpp
