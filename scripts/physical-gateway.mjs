@@ -3,11 +3,13 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { isIPv4 } from "node:net";
 import { pathToFileURL } from "node:url";
+import { maxPcm, synthesize, validPcm, voiceTurnId } from "./physical-voice.mjs";
 
 const prefix = "/api/device/v1";
 const uuid = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
 const operation = new RegExp(`^${prefix}/operations/${uuid}$`);
 const key = new RegExp(`^${uuid}$`);
+const speech = new RegExp(`^${prefix}/speech/${uuid}$`);
 const byteLimit = 16384;
 
 function privateAddress(ip) {
@@ -17,15 +19,19 @@ function matches(actual, expected) {
   const bytes = Buffer.from(actual || "");
   return bytes.length === expected.length && timingSafeEqual(bytes, expected);
 }
-async function bounded(stream, limit) {
+async function bounded(stream, limit, clear = false) {
   const chunks = [];
   let bytes = 0;
-  for await (const chunk of stream) {
-    bytes += chunk.length;
-    if (bytes > limit) throw new Error("LIMIT");
-    chunks.push(chunk);
+  try {
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+      bytes += chunk.length;
+      if (bytes > limit) throw new Error("LIMIT");
+    }
+    return Buffer.concat(chunks, bytes);
+  } finally {
+    if (clear) for (const chunk of chunks) chunk.fill(0);
   }
-  return Buffer.concat(chunks, bytes);
 }
 export function deviceRoute(method, path) {
   return (
@@ -56,11 +62,22 @@ export function configuration(env) {
     !privateKey
   )
     throw new Error("Configuração física ausente ou inválida");
-  return { host, peer, token, upstream, cert, privateKey };
+  return {
+    host,
+    peer,
+    token,
+    upstream,
+    cert,
+    privateKey,
+    voice: env.EIPET_PHYSICAL_VOICE === "true",
+  };
 }
-export function gateway(options, fetchUpstream = fetch) {
+export function gateway(options, fetchUpstream = fetch, tts = synthesize) {
   const expected = Buffer.from(`Bearer ${options.token}`);
   const cancelled = new Map();
+  const pendingSpeech = new Map();
+  const active = new Map();
+  let voiceBusy = false;
   return createServer(
     {
       cert: readFileSync(options.cert),
@@ -76,15 +93,125 @@ export function gateway(options, fetchUpstream = fetch) {
       };
       if (req.socket.remoteAddress !== options.peer || req.headers.origin !== undefined)
         return fail(403, "SCOPE");
-      if (!deviceRoute(req.method, req.url)) return fail(404, "ROUTE");
+      const voiceTurn = options.voice && req.method === "POST" && req.url === `${prefix}/voice`;
+      const voiceReply = options.voice && req.method === "GET" && speech.test(req.url);
+      if (!voiceTurn && !voiceReply && !deviceRoute(req.method, req.url)) return fail(404, "ROUTE");
       if (!matches(req.headers.authorization, expected)) return fail(401, "DEVICE_AUTH");
       const headers = { Authorization: `Bearer ${options.upstream}` };
       let body;
       const now = Date.now();
       for (const [id, until] of cancelled) if (until <= now) cancelled.delete(id);
+      for (const [id, item] of pendingSpeech) if (item.until <= now) pendingSpeech.delete(id);
+      if (voiceTurn || voiceReply) {
+        const id = voiceReply ? req.url.split("/").at(-1) : req.headers["idempotency-key"];
+        const length = Number(req.headers["content-length"]);
+        const handle = req.headers["conversation-handle"];
+        if (
+          !key.test(id || "") ||
+          (voiceTurn &&
+            (req.headers["content-type"] !== "application/octet-stream" ||
+              !Number.isInteger(length) ||
+              !validPcm(length) ||
+              (handle && !key.test(handle))))
+        )
+          return fail(400, "INPUT");
+        if (cancelled.has(id)) return fail(409, "CANCELLED");
+        if (voiceBusy) return fail(409, "BUSY");
+        if (voiceReply && !pendingSpeech.has(id)) return fail(404, "SPEECH");
+        const controller = new AbortController();
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(24000)]);
+        const onClose = () => controller.abort();
+        res.once("close", onClose);
+        active.set(id, controller);
+        voiceBusy = true;
+        let pcm;
+        try {
+          if (voiceReply) {
+            const item = pendingSpeech.get(id);
+            pendingSpeech.delete(id);
+            pcm = await tts(item.text, signal);
+            if (!validPcm(pcm.length)) return fail(502, "SPEECH");
+            res.writeHead(200, {
+              "Content-Type": "application/octet-stream",
+              "Content-Length": pcm.length,
+              "Cache-Control": "no-store",
+            });
+            await new Promise((resolve) => {
+              res.once("close", resolve);
+              res.end(pcm, resolve);
+            });
+            return;
+          }
+          pcm = await bounded(req.iterator({ destroyOnReturn: false }), maxPcm, true);
+          if (pcm.length !== length) return fail(400, "INPUT");
+          const upstream = (path, payload, type, operationId) =>
+            fetchUpstream(`http://127.0.0.1:8090${prefix}/${path}`, {
+              method: "POST",
+              body: payload,
+              redirect: "error",
+              signal,
+              headers: { ...headers, "Content-Type": type, "Idempotency-Key": operationId },
+            });
+          const transcription = await upstream("audio", pcm, "application/octet-stream", id);
+          if (!transcription.ok) return fail(transcription.status, "TRANSCRIPT");
+          const { text } = JSON.parse((await bounded(transcription.body, 4096)).toString("utf8"));
+          if (typeof text !== "string" || !text.trim()) return fail(502, "TRANSCRIPT");
+          signal.throwIfAborted();
+          const turn = await upstream(
+            "turns",
+            JSON.stringify({
+              text: [...text].slice(0, 280).join(""),
+              source: "voice",
+              ...(handle ? { handle } : {}),
+            }),
+            "application/json",
+            voiceTurnId(id),
+          );
+          if (!turn.ok) return fail(turn.status, "TURN");
+          const reply = await bounded(turn.body, byteLimit);
+          const answer = JSON.parse(reply.toString("utf8"));
+          signal.throwIfAborted();
+          if (answer.provider !== "simulated" || typeof answer.speech !== "string")
+            return fail(502, "TURN");
+          if (req.headers["eipet-speech"] === "1") {
+            if (pendingSpeech.size >= 4) pendingSpeech.delete(pendingSpeech.keys().next().value);
+            pendingSpeech.set(id, {
+              text: [...answer.speech].slice(0, 280).join(""),
+              until: Date.now() + 25000,
+            });
+          }
+          res.writeHead(200, {
+            "Content-Type": "application/json",
+            "Content-Length": reply.length,
+            "Cache-Control": "no-store",
+          });
+          res.end(reply);
+        } catch {
+          if (!res.destroyed && !res.headersSent) fail(502, "VOICE");
+        } finally {
+          pcm?.fill(0);
+          res.removeListener("close", onClose);
+          active.delete(id);
+          voiceBusy = false;
+        }
+        return;
+      }
       if (req.method === "DELETE") {
         if (cancelled.size >= 128) cancelled.delete(cancelled.keys().next().value);
-        cancelled.set(req.url.split("/").at(-1), now + 60000);
+        const id = req.url.split("/").at(-1);
+        cancelled.set(id, now + 60000);
+        pendingSpeech.delete(id);
+        active.get(id)?.abort();
+        if (options.voice) {
+          void fetchUpstream(`http://127.0.0.1:8090${prefix}/operations/${voiceTurnId(id)}`, {
+            method: "DELETE",
+            headers,
+            redirect: "error",
+            signal: AbortSignal.timeout(3000),
+          })
+            .then((reply) => reply.body?.cancel())
+            .catch(() => {});
+        }
       }
       if (req.method === "POST") {
         if (
@@ -118,6 +245,9 @@ export function gateway(options, fetchUpstream = fetch) {
         });
         const data = reply.body ? await bounded(reply.body, byteLimit) : Buffer.alloc(0);
         res.writeHead(reply.status, {
+          ...(options.voice && req.url === `${prefix}/hello` && reply.ok
+            ? { "EiPet-Voice": "1" }
+            : {}),
           "Content-Type": "application/json",
           "Content-Length": data.length,
           "Cache-Control": "no-store",

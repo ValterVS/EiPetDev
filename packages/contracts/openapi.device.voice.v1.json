@@ -1,0 +1,88 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "EiPetDev — Extensão de voz do gateway físico",
+    "version": "1.0.0",
+    "description": "Extensão opt-in do gateway HTTPS. O contrato Spring de dispositivo permanece inalterado. Requer credencial da unidade e origem autorizada."
+  },
+  "security": [{ "device": [] }],
+  "paths": {
+    "/api/device/v1/voice": {
+      "post": {
+        "description": "Transcreve áudio PCM transitório e envia um turno de voz. A chave da avaliação é derivada da chave do pedido. Não retransmitir automaticamente.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "in": "header",
+            "name": "Conversation-Handle",
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          { "in": "header", "name": "EiPet-Speech", "schema": { "type": "string", "const": "1" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary",
+                "description": "PCM mono, 16 kHz, s16le, de 3.200 a 960.000 bytes, comprimento par e Content-Length explícito."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resposta estruturada da conversa",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "openapi.device.v1.json#/components/schemas/Reply" }
+              }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Failure" }
+        }
+      }
+    },
+    "/api/device/v1/speech/{id}": {
+      "get": {
+        "description": "Sintetiza uma única vez a resposta desse turno. A autorização transitória expira em 25 s ou no cancelamento.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PCM mono, 16 kHz, s16le, com comprimento explícito",
+            "content": {
+              "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+            }
+          },
+          "default": { "$ref": "#/components/responses/Failure" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": { "device": { "type": "http", "scheme": "bearer" } },
+    "responses": {
+      "Failure": {
+        "description": "Falha de autorização, escopo, formato, conflito ou serviço.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "openapi.device.v1.json#/components/schemas/Failure" }
+          }
+        }
+      }
+    }
+  }
+}
