@@ -25,3 +25,4 @@ Thumbs.db
 *.pem
 *.key
 firmware/device/include/physical_ca.local.hpp
+firmware/device/include/physical_audio.local.hpp

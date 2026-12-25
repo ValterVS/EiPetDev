@@ -15,6 +15,12 @@ namespace pet::physical {
 namespace pins = pet::lab;
 Adafruit_ILI9341 screen(&SPI, pins::dc, pins::cs, -1);
 Art art;
+VoiceHardware voice;
+int16_t *voicePcm = nullptr;
+size_t voiceFrames = 0, playOffset = 0;
+uint32_t voiceStarted = 0, voiceProgress = 0, playTail = 0;
+bool recording = false, playing = false, profileTextOnly = false, voiceReady = false;
+unsigned volume = 1;
 Preferences nvs;
 enum class View { Home, Settings, Networks, Edit };
 enum class Field { Password, Host, Token };
@@ -51,6 +57,7 @@ void eraseNetwork(Network &value) {
 void work(void *data) {
   auto *job = static_cast<Job *>(data);
   Result result = request(*job);
+  if (job->pcm) clearAudio(job->pcm, pcmCapacity);
   volatile char *p = job->token;
   for (size_t i = 0; i < sizeof(job->token); ++i) p[i] = 0;
   delete job;
@@ -59,12 +66,15 @@ void work(void *data) {
   xQueueSend(results, &result, portMAX_DELAY);
   vTaskDelete(nullptr);
 }
-bool dispatch(Request type) {
+bool dispatch(Request type, int16_t *pcm = nullptr, size_t bytes = 0) {
   if (!results || !physicalCa[0] || !backend.host[0] || !backend.token[0] ||
       time(nullptr) < 1704067200 || WiFi.status() != WL_CONNECTED) return false;
   auto *job = new (std::nothrow) Job{};
   if (!job) return false;
   job->kind = type;
+  job->pcm = pcm;
+  job->bytes = bytes;
+  job->speak = !muted && volume && !profileTextOnly;
   strlcpy(job->host, backend.host, sizeof(job->host));
   strlcpy(job->token, backend.token, sizeof(job->token));
   strlcpy(job->id, activeId, sizeof(job->id));
@@ -82,6 +92,7 @@ void applyProfile(const char *json) {
   if (deserializeJson(d, json)) return;
   bond = d["bond"] | 0u;
   auto p = d["preferences"];
+  profileTextOnly = !strcmp(p["voice"] | "", "text");
   if (p.isNull() || (p["version"] | 0) != 1) return;
   if (!overrideMascot) for (unsigned i = 0; i < 4; ++i)
     if (!strcmp(p["mascot"] | "", ids[i])) mascot = i;
@@ -98,7 +109,7 @@ void service(uint32_t now) {
   if (results && xQueueReceive(results, &result, 0) == pdTRUE) {
     minRestStack = std::min(minRestStack, result.stackFreeBytes);
     ++restJobs;
-    if (result.kind == Request::Turn) {
+    if (result.kind == Request::Turn || result.kind == Request::Voice) {
       minTurnStack = std::min(minTurnStack, result.stackFreeBytes);
       ++restTurns;
     }
@@ -109,6 +120,7 @@ void service(uint32_t now) {
       pending = false;
       if (result.kind == Request::Hello) {
         ready = result.ok && WiFi.status() == WL_CONNECTED;
+        voiceReady = ready && result.voiceReady;
         if (ready) {
           serviceRetry.reset(now);
           profileAt = now;
@@ -121,12 +133,29 @@ void service(uint32_t now) {
               nvs.getString("profile") != result.profile))
             nvs.putString("profile", result.profile);
         } else { ready = false; serviceRetry.failed(now); state(Mood::Offline, now); }
+      } else if (result.kind == Request::Speech) {
+        if (result.ok && !cancelled && !muted && volume && !profileTextOnly && voice.start(true)) {
+          voicePcm = result.pcm;
+          result.pcm = nullptr;
+          voiceFrames = result.bytes / 2;
+          playOffset = 0;
+          playTail = 0;
+          voiceProgress = now;
+          playing = true;
+          state(Mood::Reply, now);
+        } else if (!cancelled) {
+          notice = "Resposta em texto; voz indisponivel";
+          state(Mood::Reply, now);
+        }
+        clearAudio(result.pcm, result.bytes);
       } else if (!cancelled) {
         if (result.ok) {
           strlcpy(handle, result.handle, sizeof(handle));
           strlcpy(reply, result.speech, sizeof(reply));
           state(result.celebrate ? Mood::Celebrate : Mood::Reply, now);
           profileAt = now + 2000;
+          if (result.kind == Request::Voice && !muted && volume && !profileTextOnly &&
+              dispatch(Request::Speech)) state(Mood::Think, now);
         } else {
           ready = false;
           // Resultado desconhecido: nunca repetir esse POST.
@@ -138,10 +167,57 @@ void service(uint32_t now) {
     }
     dirty = true;
   }
-  if (pending || cancellation || WiFi.status() != WL_CONNECTED) return;
+  if (recording || playing || pending || cancellation || WiFi.status() != WL_CONNECTED) return;
   if (!ready && serviceRetry.due(now) && !dispatch(Request::Hello)) serviceRetry.failed(now);
   if (ready && static_cast<int32_t>(now - profileAt) >= 0 && dispatch(Request::Profile))
     profileAt = now + 30000;
+}
+void discardVoice() {
+  voice.stop();
+  clearAudio(voicePcm, recording ? pcmCapacity : voiceFrames * 2);
+  voicePcm = nullptr;
+  recording = playing = false;
+}
+void finishVoice(uint32_t now) {
+  voice.stop();
+  uuid(activeId);
+  cancelled = false;
+  reply[0] = 0;
+  if (ready && voiceFrames >= 1600 && dispatch(Request::Voice, voicePcm, voiceFrames * 2)) {
+    voicePcm = nullptr; // A tarefa REST passa a ser dona do buffer.
+    recording = false;
+    state(Mood::Think, now);
+  } else {
+    discardVoice();
+    notice = "Gravacao curta ou backend indisponivel";
+    state(Mood::Error, now);
+  }
+}
+void tickVoice(uint32_t now) {
+  if (recording) {
+    for (int batch = 0; batch < 8 && voiceFrames < pcmCapacity / 2; ++batch) {
+      const auto read = voice.capture(voicePcm + voiceFrames, pcmCapacity / 2 - voiceFrames);
+      if (!read) break;
+      voiceFrames += read;
+      voiceProgress = now;
+    }
+    if (now - voiceStarted >= 30000 || voiceFrames == pcmCapacity / 2) finishVoice(now);
+    else if (now - voiceProgress >= 750) {
+      discardVoice(); notice = "Sem dados do microfone"; state(Mood::Error, now);
+    }
+  } else if (playing) {
+    for (int batch = 0; batch < 8 && playOffset < voiceFrames; ++batch) {
+      const auto written = voice.play(voicePcm + playOffset, voiceFrames - playOffset, volume);
+      if (!written) break;
+      playOffset += written;
+      voiceProgress = now;
+    }
+    if (playOffset == voiceFrames && !playTail) playTail = now + 150;
+    if ((playTail && static_cast<int32_t>(now - playTail) >= 0) || now - voiceProgress >= 750) {
+      discardVoice();
+      state(Mood::Reply, now);
+    }
+  }
 }
 void startWifi(const Network &selected, uint32_t now) {
   WiFi.mode(WIFI_STA);
@@ -311,6 +387,28 @@ void tap(int x, int y, uint32_t now) {
   switch (x / 54) {
     case 0:
       if (pending || cancellation) break;
+      if (VoiceHardware::enabled()) {
+        if (recording) { finishVoice(now); break; }
+        if (playing) { discardVoice(); state(Mood::Idle, now); break; }
+        if (!ready || !voiceReady) {
+          notice = "Gateway de voz indisponivel";
+          state(ready ? Mood::Error : Mood::Offline, now);
+          break;
+        }
+        voicePcm = static_cast<int16_t *>(heap_caps_malloc(pcmCapacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (!voicePcm || !voice.start(false)) {
+          clearAudio(voicePcm, pcmCapacity);
+          voicePcm = nullptr;
+          notice = "Microfone indisponivel";
+          state(Mood::Error, now);
+          break;
+        }
+        voiceFrames = 0;
+        recording = true;
+        voiceStarted = voiceProgress = now;
+        state(Mood::Listen, now);
+        break;
+      }
       if (mood != Mood::Listen) { state(Mood::Listen, now); break; }
       uuid(activeId);
       cancelled = false;
@@ -324,13 +422,21 @@ void tap(int x, int y, uint32_t now) {
       if (storage) { nvs.putUChar("pet", mascot); nvs.putBool("petLocal", true); }
       break;
     case 2: go(View::Settings); break;
-    case 3: muted = !muted; if (storage) nvs.putBool("muted", muted); break;
+    case 3:
+      if (VoiceHardware::enabled()) {
+        volume = (volume + 1) % 4;
+        muted = volume == 0;
+        if (muted && playing) { discardVoice(); state(Mood::Reply, now); }
+      } else muted = !muted;
+      if (storage) nvs.putBool("muted", muted);
+      break;
     case 4:
       notice = WiFi.status() != WL_CONNECTED ? "Wi-Fi offline" : ready ? "HTTPS pronto" :
           !physicalCa[0] ? "HTTPS bloqueado: sem CA" : time(nullptr) < 1704067200 ?
           "HTTPS bloqueado: sem relogio" : "HTTPS indisponivel";
       break;
     case 5:
+      if (recording || playing) discardVoice();
       if (pending && mood == Mood::Think) {
         cancelled = true;
         cancellation = dispatch(Request::Cancel);
@@ -371,13 +477,18 @@ void draw(uint32_t now) {
     if (view == View::Home) {
       label(8, 5, names[mascot], 2);
       label(136, 5, name);
-      const char *actions[] = {mood == Mood::Listen ? "Enviar" : "Teste", "Mascote",
-                              "Ajustes", muted ? "Mudo" : "Texto", "Rede", "Cancelar"};
+      const char *levels[] = {"Mudo", "Vol 1", "Vol 2", "Vol 3"};
+      const char *first = VoiceHardware::enabled() ? recording ? "Parar" : playing ? "Parar" :
+          "Gravar" : mood == Mood::Listen ? "Enviar" : "Teste";
+      const char *actions[] = {first, "Mascote", "Ajustes",
+                              VoiceHardware::enabled() ? muted ? "Mudo" : levels[volume] :
+                              muted ? "Mudo" : "Texto", "Rede", "Cancelar"};
       for (int i = 0; i < 6; ++i) button(i * 54, 202, i == 5 ? 50 : 54, 37, actions[i]);
       screen.setCursor(8, 173); screen.setTextSize(1); screen.setTextColor(cream);
       screen.printf("Vinculo %u | %s\n", bond, ready ? "HTTPS" : "Offline");
-      if (mood == Mood::Listen) screen.print("Mensagem de teste: cuidar de uma planta.");
-      else if (mood == Mood::Think) screen.print("Processando mensagem de teste...");
+      if (recording) screen.print("Gravando. Parar envia; Cancelar descarta.");
+      else if (mood == Mood::Listen) screen.print("Mensagem de teste: cuidar de uma planta.");
+      else if (mood == Mood::Think) screen.print("Processando...");
       else if (reply[0] && (mood == Mood::Reply || mood == Mood::Celebrate)) {
         screen.write(reinterpret_cast<const uint8_t *>(reply), std::min(strlen(reply), size_t(100)));
       } else screen.print(notice);
@@ -499,8 +610,9 @@ void loop() {
   console();
   radio(now);
   touch(now);
+  tickVoice(now);
   service(now);
-  if ((mood == Mood::Reply || mood == Mood::Celebrate || mood == Mood::Error) &&
+  if (!playing && (mood == Mood::Reply || mood == Mood::Celebrate || mood == Mood::Error) &&
       now - stateAt > 8000) state(ready ? Mood::Idle : Mood::Offline, now);
   draw(now);
   delay(5);
