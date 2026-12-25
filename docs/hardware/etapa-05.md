@@ -1,0 +1,34 @@
+# Etapa 05 — Bancada física da ES3C28P
+
+| Componente   | Configuração                                                                 |
+| ------------ | ---------------------------------------------------------------------------- |
+| Placa e tela | LCDWIKI ES3C28P, ILI9341V 320 × 240 em paisagem, FT6336G                     |
+| Firmware     | `es3c28p_physical`; diagnóstico anterior em `es3c28p_lab`                    |
+| Backend      | Java 21, Spring em 127.0.0.1:8090, PostgreSQL descartável, provedor simulado |
+| Gateway      | Node.js 24 em IPv4 privado, HTTPS 8443, somente o IP reservado da unidade    |
+
+[Decisão técnica e limites](../architecture/adr-006-dispositivo-fisico.md) · [Registros físicos anteriores](bring-up.md)
+
+## Compilar e autorizar
+
+Na raiz, rode `pnpm firmware`, `python3 -B firmware/device/test/upload_guard.py` (`py -3` no Windows), `node --test scripts/physical-gateway.test.mjs` e `pio run -d firmware/device -e es3c28p_physical`. Use o [guia de dependências](../../firmware/device/README.md). A cópia de CI compila sem CA local e fica offline quanto ao REST.
+
+Antes de gravar, confirme a porta com `pio device list`, o VID/PID Espressif e a unidade física. Mostre ao proprietário resultado do build, alvo e porta e obtenha autorização específica. Defina `EIPET_PHYSICAL_UPLOAD_PORT` na sessão com a porta confirmada e execute `pio run -d firmware/device -e es3c28p_physical -t upload --upload-port PORTA_CONFIRMADA`. Use `export` no macOS ou `$env:EIPET_PHYSICAL_UPLOAD_PORT = ...` no PowerShell. O valor deve coincidir com o argumento da CLI. A proteção do alvo genérico e os bloqueios de apagamento permanecem ativos.
+
+## Preparar a rede local
+
+1. Use uma LAN privada, com endereços reservados para o MacBook ou Windows e a unidade. Configure um nome DNS local resolvível pelo ESP32. Autorize TCP 8443 no firewall do computador somente para o IPv4 da unidade, deixando 8090 e PostgreSQL em loopback. Mantenha o gateway desligado fora do ensaio.
+2. Em uma pasta privada fora do repositório, use uma CA dedicada e um certificado de servidor com SAN DNS igual ao nome local. Use o emissor local da equipe ou OpenSSL. O gateway recebe o PEM do servidor e sua chave; só o PEM **público da CA** vai para `node scripts/physical-ca.mjs CAMINHO_CA_PEM` antes de compilar. Nunca copie a chave da CA ou do servidor para a placa. Renove e recompile quando trocar a CA. O arquivo local de confiança é ignorado pelo Git.
+3. Configure no terminal privado `EIPET_PROVIDER=simulated`, `EIPET_TEST=true` e `EIPET_DEVICE_TOKEN` com uma credencial aleatória de 32 a 96 caracteres URL-safe. Remova `OPENAI_API_KEY` da sessão. Inicie o banco com `docker compose -p eipet-physical -f compose.test.yaml up -d --wait`, usando um `POSTGRES_PASSWORD` exclusivo na sessão. Use `docker compose -p eipet-physical -f compose.test.yaml port db 5432` para obter a porta dinâmica, defina `POSTGRES_PORT` com ela e rode `pnpm api`. No Windows, use `pnpm.cmd api` e `$env:NOME = 'valor'`; no macOS, use `export NOME=...`. O modo de teste evita carregar o arquivo .env habitual.
+4. Em outro terminal privado, mantenha o mesmo `EIPET_DEVICE_TOKEN` e `EIPET_PROVIDER=simulated`. Configure `EIPET_PHYSICAL=true`, `EIPET_PHYSICAL_BIND` (IPv4 LAN do computador), `EIPET_PHYSICAL_PEER` (IPv4 da unidade), `EIPET_PHYSICAL_TOKEN` (credencial individual aleatória, diferente da de loopback), `EIPET_PHYSICAL_CERT` e `EIPET_PHYSICAL_KEY` (arquivos PEM do servidor). Rode `node scripts/physical-gateway.mjs`. O gateway é desligado com Ctrl+C. Encerre apenas o projeto descartável `eipet-physical` com o mesmo arquivo Compose e `down`.
+5. Na placa, abra Ajustes e busque a rede, escolha o SSID e digite a senha na tela. Depois informe o host DNS sem esquema ou porta e digite a credencial individual. Abra a serial USB a 115200 e envie `clock SEGUNDOS_UTC`. Obtenha o valor com `date +%s` no macOS ou `[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()` no PowerShell. Repita após uma inicialização sem horário válido. O relógio é usado para validar o certificado, sem contornar TLS.
+
+## Ensaiar e registrar
+
+- Sem Wi-Fi, troque os quatro mascotes e observe respiração, olhos, piscadas e acessórios. Confira o layout, cores e áreas touch. Só capture vídeo real da unidade quando autorizado. Oculte o SSID e a tela de credenciais.
+- Teste senha incorreta, rede indisponível, reconexão, esquecimento e reboot. Faça um teste HTTPS com CA incorreta antes de restaurar a confiança. Nenhum texto ou token deve aparecer na serial.
+- No mascote, toque em Teste e confirme em Enviar. A entrada é uma mensagem fixa identificada como teste. Faça dois envios para verificar continuidade. Interrompa um envio e desligue o gateway durante outro. Cada confirmação touch produz no máximo um POST; recuperação de rede não reenvia.
+- Compare um ajuste do painel da mesma instância descartável e o comportamento offline. Os quatro perfis físicos não substituem os demais do catálogo web.
+- Envie `metrics` a 115200 antes das animações, offline, durante as requisições e após uso prolongado. O contador acumulado de quadros permite calcular FPS em duas amostras. Registre heap, PSRAM, pior tempo do quadro e da rotina touch, heap mínimo observado durante trabalho de rede e duração do ensaio. O máximo da rotina touch é tempo de software, não latência ponta a ponta; para esta, filme o toque e a resposta em uma mesma sequência.
+
+Até a homologação desta etapa na unidade, os resultados de compilação e dos testes de host não atestam cores, FPS, latência, consumo durante TLS ou estabilidade física. Microfone, áudio, bateria, MicroSD e TTS embarcado permanecem fora do escopo.

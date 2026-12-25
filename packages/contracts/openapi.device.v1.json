@@ -15,6 +15,33 @@
     }
   ],
   "paths": {
+    "/profile": {
+      "get": {
+        "description": "Projeção somente leitura das preferências e do vínculo compartilhado.",
+        "responses": {
+          "200": {
+            "description": "Preferências e vínculo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "openapi.v3.json#/components/schemas/PetProfile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Falha de acesso ou serviço",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/hello": {
       "get": {
         "responses": {
