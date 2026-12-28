@@ -57,3 +57,13 @@ Seguem pendentes: conferência física, regra de firewall, resolução do nome p
 Com autorização do proprietário, o commit `eb8e1a8` (961.056 bytes, SHA-256 `b9da0b3e980016a73a4ca8629987325c16d5aba8bfcdde5b41ac63d910518aa1`, perfil local com `verified=true` e `speakerVerified=false`) foi gravado na COM5 (`303A:1001`), com os hashes conferidos pelo esptool.
 
 A unidade entrou no Wi-Fi e rodou cerca de 90 min sem reinício na serial, com 288.940 bytes de heap e 8.305.435 bytes de PSRAM livres em repouso. **O HTTPS não conectou** (`start_ssl_client: -1`, sem requisição no gateway), apesar da regra de firewall. A causa não foi determinada. **Nenhuma captura foi feita.**
+
+### Primeiro ensaio de captura
+
+- A resolução mDNS de `<nome>.local` falhou na unidade (`hostByName(): DNS Failed`). O host passou a ser o IPv4 do computador, com o certificado reemitido pela mesma CA contendo o IP também como entrada `DNS:`, porque o mbedTLS 2.28.7 do SDK não compara entradas `IP:`. A verificação TLS continua ativa.
+- Três capturas chegaram por HTTPS (4,13 s, 11,30 s e 0,53 s), com resposta simulada, 200 em todas e a mesma conversa nos turnos 1 a 3.
+- O sinal ficou inutilizável: pico de 2 a 4 em 32767, RMS de -94 a -96 dBFS e cerca de 50% de zeros. Os ganhos passaram aos da referência (`0x14=0x1A`, `0x17=0xC8`); **falta gravar e medir**.
+- Em cada captura faltaram de 274 a 438 ms em relação ao relógio. A causa não foi investigada.
+- PSRAM livre voltou a 8.305.571 bytes, heap a 289.848 bytes, pilha mínima REST de 11.880 bytes, sem reinício no ensaio.
+- O aviso “Gateway de voz indisponivel” após a resposta era texto antigo não apagado; corrigido no código, ainda não gravado.
+- O envio automático aos 30 s não foi ensaiado.

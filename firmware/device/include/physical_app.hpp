@@ -122,6 +122,7 @@ void service(uint32_t now) {
         ready = result.ok && WiFi.status() == WL_CONNECTED;
         voiceReady = ready && result.voiceReady;
         if (ready) {
+          notice = "";  // Não exibir aviso anterior depois de reconectar.
           serviceRetry.reset(now);
           profileAt = now;
           state(Mood::Idle, now);
@@ -150,6 +151,7 @@ void service(uint32_t now) {
         clearAudio(result.pcm, result.bytes);
       } else if (!cancelled) {
         if (result.ok) {
+          notice = "";
           strlcpy(handle, result.handle, sizeof(handle));
           strlcpy(reply, result.speech, sizeof(reply));
           state(result.celebrate ? Mood::Celebrate : Mood::Reply, now);
@@ -408,6 +410,7 @@ void tap(int x, int y, uint32_t now) {
           state(Mood::Error, now);
           break;
         }
+        notice = "";
         voiceFrames = 0;
         recording = true;
         voiceStarted = voiceProgress = now;
