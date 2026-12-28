@@ -159,6 +159,11 @@ void service(uint32_t now) {
           if (result.kind == Request::Voice && VoiceHardware::speakerEnabled() && !muted &&
               volume && !profileTextOnly &&
               dispatch(Request::Speech)) state(Mood::Think, now);
+        } else if (result.conversationGone) {
+          // O serviço responde; só o cursor expirou. O usuário decide gravar de novo.
+          handle[0] = 0;
+          notice = "Conversa encerrada. Envie de novo";
+          state(Mood::Error, now);
         } else {
           ready = false;
           // Resultado desconhecido: nunca repetir esse POST.

@@ -1,4 +1,5 @@
 #pragma once
+#include <Arduino.h>
 #include <Wire.h>
 #include <driver/i2s.h>
 #include <esp_heap_caps.h>
@@ -93,6 +94,12 @@ class VoiceHardware {
       {0x31,0x60},{0x32,0x40},
     };
     for (auto &pair : setup) if (!reg(pair[0],pair[1])) { stop(); return false; }
+    if (!playback) {
+      // Diagnóstico do microfone: somente registradores, nenhuma amostra.
+      Serial.print("es8311:");
+      for (int r = 0; r <= 0x1c; ++r) Serial.printf(" %02x=%02x", r, readReg(r) & 0xff);
+      Serial.printf(" 44=%02x 45=%02x\n", readReg(0x44) & 0xff, readReg(0x45) & 0xff);
+    }
     if (playback) {
       if (i2s_zero_dma_buffer(port) != ESP_OK || !reg(0x31, 0x00)) { stop(); return false; }
       amplifier(true);

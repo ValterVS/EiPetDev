@@ -148,6 +148,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
     cancelledStart = resolve;
   });
   const cancelledId = "22222222-2222-4222-8222-222222222222";
+  const goneHandle = "33333333-3333-4333-8333-333333333333";
   const voice = gateway(
     { cert, privateKey, token, upstream, peer: "127.0.0.1", voice: true },
     async (url, req) => {
@@ -164,6 +165,8 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
         }
         return Response.json({ text: "fixture sintética" });
       }
+      if (url.endsWith("/turns") && JSON.parse(req.body).handle === goneHandle)
+        return Response.json({ code: "HANDLE" }, { status: 404 });
       return Response.json({ provider: "simulated", speech: "resposta simulada" });
     },
     async (speech) => {
@@ -175,7 +178,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   await once(voice, "listening");
   t.after(() => new Promise((resolve) => voice.close(resolve)));
   const pcm = Buffer.alloc(3200, 42);
-  const postVoice = (operationId, target = voice) =>
+  const postVoice = (operationId, target = voice, conversation = handle) =>
     call(
       "/api/device/v1/voice",
       {
@@ -185,7 +188,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
           "Content-Type": "application/octet-stream",
           "Content-Length": pcm.length,
           "Idempotency-Key": operationId,
-          "Conversation-Handle": handle,
+          "Conversation-Handle": conversation,
           "EiPet-Speech": "1",
         },
       },
@@ -207,6 +210,10 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   });
   assert.equal(await call(`/api/device/v1/speech/${id}`, {}, undefined, voice), 200);
   assert.equal(await call(`/api/device/v1/speech/${id}`, {}, undefined, voice), 404);
+  // A conversa inexistente chega à placa como 404, sem liberar fala.
+  const goneId = "44444444-4444-4444-8444-444444444444";
+  assert.equal(await postVoice(goneId, voice, goneHandle), 404);
+  assert.equal(await call(`/api/device/v1/speech/${goneId}`, {}, undefined, voice), 404);
   const inFlight = postVoice(cancelledId);
   await started;
   assert.equal(
@@ -222,5 +229,5 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   );
   assert.equal(await inFlight, 502);
   assert.equal(await postVoice(cancelledId), 409);
-  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 1);
+  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 2);
 });

@@ -67,3 +67,10 @@ A unidade entrou no Wi-Fi e rodou cerca de 90 min sem reinício na serial, com 2
 - PSRAM livre voltou a 8.305.571 bytes, heap a 289.848 bytes, pilha mínima REST de 11.880 bytes, sem reinício no ensaio.
 - O aviso “Gateway de voz indisponivel” após a resposta era texto antigo não apagado; corrigido no código, ainda não gravado.
 - O envio automático aos 30 s não foi ensaiado.
+
+### Corte aos 30 s e conversa expirada
+
+- Com os ganhos da referência (`ee59220`), o sinal saiu do silêncio digital, mas **o microfone continua sem captar voz**: numa gravação com fala alta e próxima, o nível ficou em -60/-61 dBFS quase o tempo todo (pico 395, sem saturação).
+- O envio automático funcionou: 29.808 ms de áudio em 30.002 ms de relógio, 953.856 bytes recebidos, sem reinício.
+- O POST respondeu 404 (`HANDLE`) porque o banco descartável foi recriado com a placa ligada. O firmware mantinha o cursor antigo e repetiria a falha; agora o descarta, avisa e não reenvia. **Ainda não gravado.**
+- A próxima imagem também imprime os registradores do ES8311 ao iniciar a captura, para investigar o microfone.

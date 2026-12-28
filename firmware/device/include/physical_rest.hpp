@@ -28,6 +28,7 @@ struct Result {
   char handle[37]{}, speech[481]{}, profile[1024]{};
   bool celebrate = false;
   bool voiceReady = false;
+  bool conversationGone = false;
   int16_t *pcm = nullptr;
   size_t bytes = 0;
 };
@@ -155,6 +156,9 @@ inline Result request(const Job &job) {
     result.ok = true;
     return result;
   }
+  // 404 em um turno: a conversa do cursor não existe mais no servidor.
+  result.conversationGone = status == 404 && job.handle[0] &&
+      (job.kind == Request::Turn || job.kind == Request::Voice);
   if (status != 200 || http.getSize() > 4096) return result;
   ResponseBuffer response;
   if (http.writeToStream(&response) < 0 || response.overflow) return result;
