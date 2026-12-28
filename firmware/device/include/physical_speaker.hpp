@@ -5,7 +5,8 @@
 // Ensaio de alto-falante sem ficha técnica. Dois limites independentes, sem ajuste em execução:
 // o volume do codec e a amplitude das amostras. Ver docs/hardware/etapa-06.md.
 namespace pet::physical {
-constexpr uint8_t benchDacVolume = 0x97;  // 0,5 dB por passo, 0xBF = 0 dB: -20 dB
+// Segundo ensaio: +12 dB sobre o primeiro (0x97), que não foi audível. Teto de cerca de 10 mW.
+constexpr uint8_t benchDacVolume = 0xaf;  // 0,5 dB por passo, 0xBF = 0 dB: -8 dB
 constexpr int benchPeak = 4096;           // -18 dBFS
 constexpr uint32_t benchDeadlineMs = 5000;
 constexpr size_t benchMaxFrames = 16000 * 3;

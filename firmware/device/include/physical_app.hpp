@@ -696,6 +696,8 @@ void console() {
         Serial.printf("alto-falante: %s; amplificador %s\n",
             failure ? failure : "reproducao concluida",
             voice.amplifierOff() ? "desligado" : "LIGADO");
+        Serial.printf("alto-falante: quadros=%u pico=%d %s\n",
+            unsigned(voice.benchFrames()), voice.benchSentPeak(), voice.benchState());
       }
 #endif
     } else if (!strncmp(line, "clock ", 6)) {

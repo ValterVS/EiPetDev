@@ -37,17 +37,23 @@ class VoiceHardware {
 #ifdef EIPET_SPEAKER_TEST
   bool bench = false;  // Só durante um ensaio pedido pela serial.
   esp_timer_handle_t deadline = nullptr;
+  char state[128]{};  // Registradores e GPIO lidos com o amplificador ligado.
+  size_t sentFrames = 0;
+  int sentPeak = 0;
   // Desliga mesmo se a escrita de áudio travar.
   static void cutAmplifier(void *) { digitalWrite(voicePins.amp, voicePins.ampActiveLow); }
   bool write(const int16_t *source, size_t frames) {
     int16_t block[512];
     for (size_t at = 0; at < frames; at += 256) {
       const size_t count = std::min(frames - at, size_t(256));
-      for (size_t i = 0; i < count; ++i)
+      for (size_t i = 0; i < count; ++i) {
         block[i * 2] = block[i * 2 + 1] = source ? benchSample(source[at + i]) : 0;
+        sentPeak = std::max(sentPeak, abs(int(block[i * 2])));
+      }
       size_t bytes = 0;
       if (i2s_write(port, block, count * 4, &bytes, pdMS_TO_TICKS(200)) != ESP_OK ||
           bytes != count * 4) return false;
+      sentFrames += source ? count : 0;
     }
     return true;
   }
@@ -59,8 +65,13 @@ class VoiceHardware {
     if (esp_timer_start_once(deadline, benchDeadlineMs * 1000ULL) != ESP_OK)
       return "sem temporizador";
     digitalWrite(voicePins.amp, !voicePins.ampActiveLow);  // Único ponto que liga.
-    // Silêncio antes da fala cobre os 100 ms de ativação; depois, esvazia o DMA.
-    if (!write(nullptr, 2400) || !write(phrase, frames) || !write(nullptr, 4096))
+    // 300 ms de silêncio cobrem a ativação (100 ms) e a carga do BYPASS; depois, esvazia o DMA.
+    if (!write(nullptr, 4800)) return "reproducao interrompida";
+    snprintf(state, sizeof(state),
+        "00=%02x 01=%02x 09=%02x 0d=%02x 12=%02x 13=%02x 31=%02x 32=%02x 37=%02x gpio_amp=%d",
+        readReg(0x00), readReg(0x01), readReg(0x09), readReg(0x0d), readReg(0x12),
+        readReg(0x13), readReg(0x31), readReg(0x32), readReg(0x37), digitalRead(voicePins.amp));
+    if (!write(phrase, frames) || !write(nullptr, 4096))
       return "reproducao interrompida";
     return nullptr;
   }
@@ -93,6 +104,9 @@ class VoiceHardware {
       if (esp_timer_create(&args, &deadline) != ESP_OK) return "sem temporizador";
     }
     bench = true;
+    state[0] = 0;
+    sentFrames = 0;
+    sentPeak = 0;
     const char *failure = benchPlay(phrase, frames);
     stop();  // Desliga o amplificador, silencia o codec e remove o I2S.
     holdAmplifierOff();
@@ -100,6 +114,9 @@ class VoiceHardware {
     bench = false;
     return failure;
   }
+  const char *benchState() const { return state; }
+  size_t benchFrames() const { return sentFrames; }
+  int benchSentPeak() const { return sentPeak; }
   bool amplifierOff() const { return digitalRead(voicePins.amp) == voicePins.ampActiveLow; }
 #endif
   static constexpr bool enabled() {
