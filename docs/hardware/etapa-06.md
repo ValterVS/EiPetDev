@@ -49,3 +49,11 @@ Verificado em 28/12/2026, sem placa:
 Se o `pnpm api` responder que `mvnw.cmd` não é reconhecido, verifique se o terminal define `NoDefaultCurrentDirectoryInExePath`; remova a variável nessa sessão.
 
 Seguem pendentes: conferência física, regra de firewall, resolução do nome pela placa, porta COM, gravação autorizada, captura, reprodução, volume inicial, interrupção e medições.
+
+## Gravação na COM5 e captura (28/12/2026)
+
+`VoicePins` passou a ter `speakerVerified`, separado de `verified`. Com `false`, a reprodução é recusada, o GPIO1 só recebe nível alto e a placa não pede fala ao gateway. A serial imprime apenas duração e memória de cada captura.
+
+Com autorização do proprietário, o commit `eb8e1a8` (961.056 bytes, SHA-256 `b9da0b3e980016a73a4ca8629987325c16d5aba8bfcdde5b41ac63d910518aa1`, perfil local com `verified=true` e `speakerVerified=false`) foi gravado na COM5 (`303A:1001`), com os hashes conferidos pelo esptool.
+
+A unidade entrou no Wi-Fi e rodou cerca de 90 min sem reinício na serial, com 288.940 bytes de heap e 8.305.435 bytes de PSRAM livres em repouso. **O HTTPS não conectou** (`start_ssl_client: -1`, sem requisição no gateway), apesar da regra de firewall. A causa não foi determinada. **Nenhuma captura foi feita.**
