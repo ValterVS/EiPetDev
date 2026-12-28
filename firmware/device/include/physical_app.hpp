@@ -74,7 +74,7 @@ bool dispatch(Request type, int16_t *pcm = nullptr, size_t bytes = 0) {
   job->kind = type;
   job->pcm = pcm;
   job->bytes = bytes;
-  job->speak = !muted && volume && !profileTextOnly;
+  job->speak = VoiceHardware::speakerEnabled() && !muted && volume && !profileTextOnly;
   strlcpy(job->host, backend.host, sizeof(job->host));
   strlcpy(job->token, backend.token, sizeof(job->token));
   strlcpy(job->id, activeId, sizeof(job->id));
@@ -154,7 +154,8 @@ void service(uint32_t now) {
           strlcpy(reply, result.speech, sizeof(reply));
           state(result.celebrate ? Mood::Celebrate : Mood::Reply, now);
           profileAt = now + 2000;
-          if (result.kind == Request::Voice && !muted && volume && !profileTextOnly &&
+          if (result.kind == Request::Voice && VoiceHardware::speakerEnabled() && !muted &&
+              volume && !profileTextOnly &&
               dispatch(Request::Speech)) state(Mood::Think, now);
         } else {
           ready = false;
@@ -180,6 +181,10 @@ void discardVoice() {
 }
 void finishVoice(uint32_t now) {
   voice.stop();
+  // Somente medidas; nenhuma amostra ou transcrição vai para a serial.
+  Serial.printf("captura: audio_ms=%u relogio_ms=%lu heap=%u psram_free=%u\n",
+      unsigned(voiceFrames / 16), static_cast<unsigned long>(now - voiceStarted),
+      ESP.getFreeHeap(), ESP.getFreePsram());
   uuid(activeId);
   cancelled = false;
   reply[0] = 0;
@@ -481,6 +486,7 @@ void draw(uint32_t now) {
       const char *first = VoiceHardware::enabled() ? recording ? "Parar" : playing ? "Parar" :
           "Gravar" : mood == Mood::Listen ? "Enviar" : "Teste";
       const char *actions[] = {first, "Mascote", "Ajustes",
+                              VoiceHardware::enabled() && !VoiceHardware::speakerEnabled() ? "Sem som" :
                               VoiceHardware::enabled() ? muted ? "Mudo" : levels[volume] :
                               muted ? "Mudo" : "Texto", "Rede", "Cancelar"};
       for (int i = 0; i < 6; ++i) button(i * 54, 202, i == 5 ? 50 : 54, 37, actions[i]);
@@ -572,6 +578,7 @@ void setup() {
   ledcSetup(0, 5000, 8);
   ledcAttachPin(pins::light, 0);
   ledcWrite(0, 96);
+  voice.holdAmplifierOff();
   touchReady = Wire.begin(pins::sda, pins::scl, 100000);
   Wire.setTimeOut(10);
   storage = nvs.begin("eipet-physical");

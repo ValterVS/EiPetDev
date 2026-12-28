@@ -10,11 +10,13 @@ struct VoicePins {
   int mclk, bclk, ws, espTx, espRx, amp;
   bool ampActiveLow, digitalMic;
   int channel;
+  // Trava separada: a captura pode ser liberada sem o amplificador.
+  bool speakerVerified;
 };
 #if __has_include("physical_audio.local.hpp")
 #include "physical_audio.local.hpp"
 #else
-inline constexpr VoicePins voicePins{false, -1, -1, -1, -1, -1, -1, false, false, 0};
+inline constexpr VoicePins voicePins{false, -1, -1, -1, -1, -1, -1, false, false, 0, false};
 #endif
 inline void clearAudio(void *data, size_t size) {
   if (!data) return;
@@ -27,7 +29,7 @@ class VoiceHardware {
   static constexpr i2s_port_t port = I2S_NUM_0;
   bool running = false;
   void amplifier(bool on) {
-    digitalWrite(voicePins.amp, on != voicePins.ampActiveLow);
+    digitalWrite(voicePins.amp, (on && voicePins.speakerVerified) != voicePins.ampActiveLow);
   }
   bool reg(uint8_t address, uint8_t value) {
     Wire.beginTransmission(0x18);
@@ -50,12 +52,17 @@ class VoiceHardware {
          (voicePins.espTx == 8 && voicePins.espRx == 6)) &&
         (voicePins.channel == 0 || voicePins.channel == 1);
   }
-  bool start(bool playback) {
-    if (!enabled() || running || readReg(0xfd) != 0x83 || readReg(0xfe) != 0x11)
-      return false;
+  static constexpr bool speakerEnabled() { return enabled() && voicePins.speakerVerified; }
+  void holdAmplifierOff() {
+    if (!enabled()) return;
     amplifier(false);
     pinMode(voicePins.amp, OUTPUT);
     amplifier(false);
+  }
+  bool start(bool playback) {
+    if (!enabled() || (playback && !speakerEnabled()) || running || readReg(0xfd) != 0x83 || readReg(0xfe) != 0x11)
+      return false;
+    holdAmplifierOff();
     i2s_config_t config{};
     config.mode = static_cast<i2s_mode_t>(I2S_MODE_MASTER | (playback ? I2S_MODE_TX : I2S_MODE_RX));
     config.sample_rate = 16000;
