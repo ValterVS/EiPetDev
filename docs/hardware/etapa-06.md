@@ -306,7 +306,7 @@ Depois, a imagem normal `es3c28p_physical` (SHA-256 `5a93b0072b59ff86ade4186c633
 
 A compatibilidade elétrica do alto-falante continua não confirmada: este ensaio não mede impedância, potência nem tensão de saída. O amplificador permanece bloqueado na imagem normal.
 
-## Investigação do silêncio e segundo ensaio (28/12/2026, preparado, não executado)
+## Investigação do silêncio e segundo ensaio (28/12/2026)
 
 | Verificação           | Resultado                                                                                                                                                                                                                                                                                                                                                                                                            |
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -326,3 +326,20 @@ A compatibilidade elétrica do alto-falante continua não confirmada: este ensai
 - O silêncio inicial passou de 150 para 300 ms.
 - A serial passa a registrar quadros e pico enviados, e registradores e GPIO1 lidos com o amplificador ligado.
 - Se o estado lido estiver correto e ainda não houver som, o próximo passo é medir o alto-falante e a saída, não aumentar o volume.
+
+## Resultado do segundo ensaio (28/12/2026)
+
+Commit `6816a97`, gravado com autorização na COM5: `es3c28p_speaker`, SHA-256 `d9c712f34f28e021f99c28f31c471f2b8ff8baab03a65c7c327d2b18870eeaab`. Um único `speaker-test`, após a confirmação de prontidão.
+
+| Item                              | Registro                                                                                                     |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| DAC durante a reprodução          | `00=80 01=3f 09=0c 0d=01 12=00 13=10 31=00 32=af 37=08`: ligado, sem mute, -8 dB, entrada I²S de 16 bits     |
+| Amplificador durante a reprodução | GPIO1 lido em nível baixo (ligado)                                                                           |
+| Envio                             | 26.098 quadros de fala, pico 3.197 (-20 dBFS), sem erro de escrita                                           |
+| Depois                            | `amplificador desligado` (GPIO1 em nível alto)                                                               |
+| Estabilidade                      | Sem reinicialização nem perda da serial; heap 273.444 B antes e 273.368 B depois; PSRAM 8.310.363 B nas duas |
+| Audibilidade                      | **Aguardando o relato do proprietário**                                                                      |
+
+As leituras são do firmware; não houve medição no pino I²S, na saída do amplificador nem no alto-falante.
+
+A imagem normal `es3c28p_physical` (SHA-256 `55b30221f71fafc4612820ae7d8261c29d5c79bb5d47bcb7201b4fc75b2a950e`) foi restaurada com hashes verificados. Antes da gravação, conferimos que o binário não contém o comando `speaker-test`, as mensagens do ensaio nem a frase, e que o perfil local marca o alto-falante como não verificado: o amplificador permanece bloqueado. Depois, ela reiniciou, conectou por HTTPS a uma bancada simulada e ficou estável por cerca de um minuto. Voz e tela não foram retestadas.
