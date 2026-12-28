@@ -83,3 +83,9 @@ A unidade entrou no Wi-Fi e rodou cerca de 90 min sem reinício na serial, com 2
 - Os registradores que o [ESP-BSP](https://github.com/espressif/esp-bsp/blob/master/components/es8311/es8311.c) escreve para captura têm os valores esperados, e os divisores conferem com 4,096 MHz/16 kHz. `0x16=0x04` é o mesmo código de escala (24 dB) usado pelo `esp_codec_dev`.
 - A configuração é a mesma da gravação de 30 s que ficou em -60 dBFS (a mudança só acrescentou a leitura). A diferença mais provável é a posição em relação ao orifício do microfone; **hipótese não confirmada**.
 - Faltaram 437 ms em relação ao relógio. Fala isolada, comparada ao silêncio em posição conhecida, segue pendente.
+
+### Silêncio seguido de fala
+
+Gravação de 28,32 s (pretendidos 15 s), sem toques: cerca de -60 dBFS nos cinco primeiros segundos e -48 a -57 dBFS na maior parte do restante; pico 841 (-31,8 dBFS), percentil 10 das janelas de 100 ms em -60,9 dBFS e janela máxima em -43,9 dBFS, sem saturação. Faltaram 256 ms em relação ao relógio. Heap de 289.848 bytes, PSRAM recuperada (8.305.571 bytes) e pilha mínima REST de 11.876 bytes.
+
+**Decisão: captura, limite de 30 s e transporte HTTPS verificados; qualidade de voz não homologada.** A fala ficou tipicamente só 7 a 12 dB acima do silêncio, e a inteligibilidade não foi avaliada (a transcrição é simulada e nenhum áudio foi ouvido ou salvo).
