@@ -74,3 +74,12 @@ A unidade entrou no Wi-Fi e rodou cerca de 90 min sem reinício na serial, com 2
 - O envio automático funcionou: 29.808 ms de áudio em 30.002 ms de relógio, 953.856 bytes recebidos, sem reinício.
 - O POST respondeu 404 (`HANDLE`) porque o banco descartável foi recriado com a placa ligada. O firmware mantinha o cursor antigo e repetiria a falha; agora o descarta, avisa e não reenvia. **Ainda não gravado.**
 - A próxima imagem também imprime os registradores do ES8311 ao iniciar a captura, para investigar o microfone.
+
+### Registradores e resposta acústica
+
+- `e9c1cac` (961.312 bytes, SHA-256 `abebbaa54ea376e9f05db87221f17a8cfad65552e853ea7946179c0d50006c0b`) gravado na COM5 com o amplificador bloqueado.
+- Numa gravação de 19,55 s com fala e toques: pico 14.154 (-7,3 dBFS), sem saturação, -36 a -49 dBFS nos segundos ativos e -59 dBFS no percentil 10 das janelas de 100 ms. **O microfone responde.** Os níveis por segundo não separam fala de toques.
+- Leitura: `00=80 01=3f 02=00 03=10 04=10 05=00 06=03 07=00 08=ff 09=0c 0a=0c 0b=00 0c=20 0d=01 0e=02 0f=00 10=13 11=7c 12=00 13=10 14=1a 15=00 16=04 17=c8 18=00 19=00 1a=00 1b=0c 1c=6a 44=00 45=00`.
+- Os registradores que o [ESP-BSP](https://github.com/espressif/esp-bsp/blob/master/components/es8311/es8311.c) escreve para captura têm os valores esperados, e os divisores conferem com 4,096 MHz/16 kHz. `0x16=0x04` é o mesmo código de escala (24 dB) usado pelo `esp_codec_dev`.
+- A configuração é a mesma da gravação de 30 s que ficou em -60 dBFS (a mudança só acrescentou a leitura). A diferença mais provável é a posição em relação ao orifício do microfone; **hipótese não confirmada**.
+- Faltaram 437 ms em relação ao relógio. Fala isolada, comparada ao silêncio em posição conhecida, segue pendente.
