@@ -10,8 +10,41 @@ O [contrato de voz](../../packages/contracts/openapi.device.voice.v1.json) se so
 
 Para verificar sem placa, execute `node --test scripts/physical-gateway.test.mjs`, `python3 -B firmware/device/test/upload_guard.py` e `pio run -d firmware/device -e es3c28p_physical`. A proteção de upload é a mesma da Etapa 05. Confirme a porta e o binário e obtenha autorização específica antes de qualquer gravação. Capture as primeiras medições de nível, silêncio, reprodução, interrupção e memória somente após liberar o hardware.
 
-## Retomada no Windows
+## Análise documental do áudio (28/12/2026)
 
-- O firmware, o gateway e o contrato de voz estão versionados. Passaram a compilação com áudio bloqueado e os testes direcionados de HTTPS, PCM sintético, cancelamento e integração com o Spring simulado. Nenhuma imagem da Etapa 06 foi gravada na placa.
-- Na branch `feat/device-voice-interaction`, siga o [guia Windows do firmware](../../firmware/device/README.md) e prepare `espeak-ng` e `ffmpeg` no PATH. A síntese com esses executáveis no Windows ainda precisa ser verificada. Refaça localmente a CA de bancada e as credenciais, fora do Git; os arquivos de configuração locais do firmware são ignorados.
-- Antes de habilitar o áudio, confirme a revisão da placa, ES8311, U6, sentidos I²S e compatibilidade do alto-falante. Prepare o perfil local, confirme a porta COM e peça autorização específica para gravar. Captura, reprodução, volume inicial, interrupção e medições físicas permanecem pendentes.
+Fontes: esquema de 11/06/2025, manual CR2025-MI6875 e especificação CR2025-MI6872, com os mesmos SHA-256 do [registro de hardware](hipoteses.md#fontes-do-fabricante). É uma análise de documentos; **nenhum item abaixo foi medido ou lido na unidade**.
+
+| Item | O que os documentos mostram |
+| --- | --- |
+| Codec U5 | ES8311, I²C 0x18. MCLK no GPIO4, SCLK no GPIO5, LRCK no GPIO7 |
+| Dados I²S | A rede `I2S_DO` liga o GPIO6 ao pino 7, `ASDOUT` (saída do codec). A rede `I2S_DI` liga o GPIO8 ao pino 9, `DSDIN` (entrada do codec). Portanto **`espRx=6` e `espTx=8`**. Os nomes “input/output” da LCDWIKI são do ponto de vista do codec |
+| Amplificador U6 | SC8002B no esquema, FM8002E no manual. Alimentação de 5 V, saída em ponte em JP3 |
+| Habilitação | GPIO1 no pino 1 `SHUTDOWN`, com R26 de 10 kΩ para 3V3. Desligado por padrão, habilita em nível baixo |
+| Alto-falante | Máximo declarado de 1,5 W em 8 Ω ou 2 W em 4 Ω. A carga da unidade é desconhecida |
+| Microfone | LMA2718B381 analógico em `MIC1P`/`MIC1N`, `digitalMic=false`. O slot de captura 0 é provisório |
+
+Como a saída é em ponte, nenhum terminal do alto-falante pode ir ao GND.
+
+**Falta conferir na unidade**, com o USB desconectado: serigrafia de revisão da PCB, marcação de U5 e de U6 (registre se é SC8002B, FM8002E ou outra) e a inscrição ou ficha do alto-falante (impedância de pelo menos 4 Ω e potência compatível). Só então mude `verified` para `true` em `firmware/device/include/physical_audio.local.hpp`.
+
+**Ganhos a avaliar na bancada.** O firmware usa `0x32=0x40` no DAC (cerca de 25% da escala da referência ESP-BSP) e ainda divide a amplitude por 8 ou mais. A reprodução pode sair inaudível. Na captura, usa `0x14=0x10` e `0x17=0x80`, abaixo dos `0x1A` e `0xC8` da [referência](https://github.com/espressif/esp-bsp/blob/master/components/es8311/es8311.c), e o sinal pode sair baixo. Os valores ficam como estão até haver medição; não aumente o nível de saída antes de confirmar a carga.
+
+## Windows: preparação e verificação
+
+Instale o que faltar com `winget install -e --id eSpeak-NG.eSpeak-NG` e `winget install -e --id Gyan.FFmpeg`, e abra um novo terminal. Instale o PlatformIO conforme o [guia do firmware](../../firmware/device/README.md). O teste HTTPS do gateway também precisa de `openssl` no PATH; no PowerShell, o que acompanha o Git fica em `Git\mingw64\bin`.
+
+Para o TLS de bancada, use uma pasta privada fora do repositório, por exemplo `%LOCALAPPDATA%\EiPetDev\tls`, restrita ao seu usuário com `icacls`. Gere uma CA dedicada e um certificado de servidor com `subjectAltName=DNS:<nome-do-computador>.local`, depois rode `node scripts/physical-ca.mjs <pasta>\ca.pem`. Na placa, informe o mesmo nome como host. A resolução mDNS desse nome pelo ESP32 no Windows ainda não foi ensaiada.
+
+Antes do ensaio, confirme o IPv4 reservado da placa e crie, em um PowerShell administrativo, uma regra restrita: `New-NetFirewallRule -DisplayName EiPet-bancada -Direction Inbound -Protocol TCP -LocalPort 8443 -RemoteAddress <IP-DA-PLACA> -Action Allow`. Remova-a ao terminar com `Remove-NetFirewallRule -DisplayName EiPet-bancada`.
+
+Verificado em 28/12/2026, sem placa:
+
+- Java 21.0.13, Node 24.19.0, Docker 29.8.0, FFmpeg 9.1 e eSpeak NG 1.52.0.
+- Síntese real com acentos, texto de 280 caracteres e cancelamento.
+- `physical-gateway.test.mjs` e `upload_guard.py`.
+- Ensaio em loopback com PostgreSQL descartável, Spring simulado, gateway HTTPS com voz, PCM sintético e síntese real; a fala é entregue uma única vez.
+- Cadeia TLS de bancada aceita com a CA e o nome corretos, recusada sem a CA ou com outro nome.
+
+Se o `pnpm api` responder que `mvnw.cmd` não é reconhecido, verifique se o terminal define `NoDefaultCurrentDirectoryInExePath`; remova a variável nessa sessão.
+
+Seguem pendentes: conferência física, regra de firewall, resolução do nome pela placa, porta COM, gravação autorizada, captura, reprodução, volume inicial, interrupção e medições.

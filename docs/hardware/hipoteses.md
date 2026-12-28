@@ -35,7 +35,7 @@ Números são GPIOs do ESP32-S3 conforme E §4.2, cotejados com os sinais em S. 
 | USB-C                | D− 19, D+ 20                                                                      | CDC nativo, sem adaptador externo                                                        |
 | UART0                | TX0 43, RX0 44                                                                    | Sem fios. A descrição textual de E repete recepção, usar os rótulos TX0/RX0 e conferir S |
 | MicroSD SDIO         | CLK 38, CMD 40, D0 39, D1 41, D2 48, D3 47                                        | Inativo                                                                                  |
-| Codec e amplificador | MCLK 4, BCLK 5, DOUT 6, LRCLK 7, DIN 8, SDA 16, SCL 15, habilitação 1 ativa baixa | Inativos                                                                                 |
+| Codec e amplificador | MCLK 4, BCLK 5, LRCLK 7, GPIO6 ← ASDOUT do codec, GPIO8 → DSDIN do codec ([análise](etapa-06.md#análise-documental-do-áudio-28122026)), SDA 16, SCL 15, habilitação 1 ativa baixa | Inativos                                                                                 |
 | Outros               | BOOT 0, RGB 42, ADC da bateria 9, expansão 2, 3, 14 e 21                          | Sem utilização                                                                           |
 
 ## Decisões de software e pendências
