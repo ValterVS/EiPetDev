@@ -11,6 +11,7 @@ const suffix = process.platform === "win32" ? ".exe" : "";
 for (const [src, name] of [
   ["test/native.cpp", "check"],
   ["test/physical.cpp", "check-physical"],
+  ["test/text.cpp", "check-text"],
   ["src/native.cpp", "emulator"],
 ]) {
   const out = `.pio/${name}${suffix}`;

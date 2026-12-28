@@ -12,12 +12,12 @@ LAB_PORT = "/dev/cu.usbmodem101"
 def allows_lab_upload(env):
     profile = env.get("PIOENV")
     port = LAB_PORT
-    if profile == "es3c28p_physical":
+    if profile in ("es3c28p_physical", "es3c28p_speaker"):
         port = os.environ.get("EIPET_PHYSICAL_UPLOAD_PORT", "")
         if not re.fullmatch(r"/dev/cu\.usbmodem[0-9A-Za-z]+|COM[1-9][0-9]*", port):
             return False
     # O PlatformIO só inclui UPLOAD_PORT nos argumentos SCons quando veio da CLI.
-    if (profile not in ("es3c28p_lab", "es3c28p_physical")
+    if (profile not in ("es3c28p_lab", "es3c28p_physical", "es3c28p_speaker")
             or "UPLOAD_PORT" not in ARGUMENTS or env.get("UPLOAD_PORT") != port
             or env.get("PIOPLATFORM") != "espressif32" or env.get("PIOFRAMEWORK") != ["arduino"]
             or env.get("BOARD") != "esp32-s3-devkitc-1"
