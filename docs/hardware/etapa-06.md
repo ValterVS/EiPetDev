@@ -261,7 +261,7 @@ Pendentes na placa:
 
 O tratamento da transcrição está verificado somente por testes automatizados no PC.
 
-## Ensaio controlado do alto-falante (28/12/2026, preparado, não executado)
+## Ensaio controlado do alto-falante (28/12/2026)
 
 O proprietário autorizou preparar o ensaio com o alto-falante recebido, sem impedância nem potência confirmadas. **A imagem normal continua com o amplificador bloqueado.**
 
@@ -289,3 +289,19 @@ Na imagem normal, `0x32=0x40` equivale a -63,5 dB.
 No pior caso de leitura dos documentos (2 Vrms diferenciais na entrada e ganho 2), os dois limites dão cerca de 50 mVrms: 0,6 mW em 4 Ω ou 0,3 mW em 8 Ω, para um seno no teto; a fala fica abaixo. Se um dos limites falhar, o outro mantém menos de 65 mW em 4 Ω. A conta supõe placa igual ao esquema. O som pode ficar muito baixo ou inaudível; qualquer mudança de nível exige nova autorização.
 
 Antes de gravar: conferir o conector sem forçar, sem ligar nenhum terminal ao GND, sem bateria. Depois do ensaio, voltar à imagem normal.
+
+## Resultado do ensaio do alto-falante (28/12/2026)
+
+Imagem de ensaio `es3c28p_speaker` do commit `f336a37` (SHA-256 `300e8fa793a01ec4d31655184404fc396cd40477ecdca8e424f1f8441e500cb9`), gravada com autorização na COM5. Um único `speaker-test`, após a confirmação de prontidão do proprietário.
+
+| Item                     | Registro                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Resposta da placa        | `reproducao concluida; amplificador desligado`                                                               |
+| Estabilidade             | Sem reinicialização nem perda da serial; heap 273.580 B antes e 273.504 B depois; PSRAM 8.310.363 B nas duas |
+| Desligamento             | Confirmado por leitura do nível do GPIO1, não por medição elétrica                                           |
+| Limites                  | Codec em -20 dB e amostras em um oitavo, sem alteração                                                       |
+| Audibilidade e qualidade | **Aguardando o relato do proprietário**                                                                      |
+
+Depois, a imagem normal `es3c28p_physical` (SHA-256 `5a93b0072b59ff86ade4186c633d4f25c727ce7cb8c4da755af3b3d491ccaccc`) foi restaurada com hashes verificados. Ela reiniciou, conectou ao Wi-Fi e a uma bancada simulada por HTTPS, e permaneceu estável por cerca de um minuto. Um `speaker-test` enviado a ela, como controle, não teve resposta, pois o comando não existe nessa imagem. Voz e tela não foram retestadas.
+
+A compatibilidade elétrica do alto-falante continua não confirmada: este ensaio não mede impedância, potência nem tensão de saída. O amplificador permanece bloqueado na imagem normal.
