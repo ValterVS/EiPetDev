@@ -44,6 +44,7 @@ Verificado em 28/12/2026, sem placa:
 - `physical-gateway.test.mjs` e `upload_guard.py`.
 - Ensaio em loopback com PostgreSQL descartável, Spring simulado, gateway HTTPS com voz, PCM sintético e síntese real; a fala é entregue uma única vez.
 - Cadeia TLS de bancada aceita com a CA e o nome corretos, recusada sem a CA ou com outro nome.
+- `pio run -d firmware/device -e es3c28p_physical` com a CA de bancada e o perfil de áudio em `verified=false`: 947.760 bytes, SHA-256 `8dd66960072d66e134cc677da2476f44725b43faaedc842be34a490469062fff`. O primeiro build baixa o toolchain e o framework e levou cerca de 50 min nesta rede.
 
 Se o `pnpm api` responder que `mvnw.cmd` não é reconhecido, verifique se o terminal define `NoDefaultCurrentDirectoryInExePath`; remova a variável nessa sessão.
 
