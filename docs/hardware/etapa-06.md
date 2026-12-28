@@ -151,3 +151,39 @@ $env:EIPET_PHYSICAL_CERT = "$tls\server.pem"; $env:EIPET_PHYSICAL_KEY = "$tls\se
 Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
 node scripts/physical-gateway.mjs
 ```
+
+## Homologação da normalização e piloto físico com OpenAI (28/12/2026)
+
+Imagem `bec0953` (SHA-256 `e517575d78e58ff58c0341649d291a1e25965aa07c53937de519f90379923378`) gravada com autorização na COM5, amplificador bloqueado.
+
+### Normalização
+
+| Ensaio simulado          | RMS original | Ganho   | Margem sobre o ruído |
+| ------------------------ | ------------ | ------- | -------------------- |
+| Somente silêncio, 4,38 s | -60,6 dBFS   | 0,0 dB  | 1,9 dB               |
+| Silêncio e fala, 14,16 s | -54,0 dBFS   | 32,1 dB | 12,3 dB              |
+
+Normalização homologada nesses ensaios; a escuta anterior do proprietário considerou a fala clara. O ruído recebe o mesmo ganho quando há fala.
+
+### Três interações reais
+
+Antes da ativação houve backup do banco, com restauração conferida em container descartável. As migrações V3 e V4 foram aplicadas. Modelos `gpt-transcribe` e `gpt-6.1-terra`, raciocínio `low`.
+
+| Turno | Áudio | Transcrição | Avaliação | Total no gateway | Tokens (entrada/saída) | Custo registrado |
+| ----- | ----- | ----------- | --------- | ---------------- | ---------------------- | ---------------- |
+| 1     | 6,3 s | 2.939 ms    | 6.011 ms  | 9.510 ms         | 527 / 330              | 6.677 µUSD       |
+| 2     | 5,4 s | 1.519 ms    | 6.469 ms  | 8.320 ms         | 701 / 424              | 7.321 µUSD       |
+| 3     | 6,4 s | 987 ms      | 6.557 ms  | 7.902 ms         | 825 / 506              | 7.855 µUSD       |
+
+- Total registrado: 21.853 µUSD (US$ 0,021853), sendo 8.353 de avaliação e 13.500 de transcrição. A transcrição é lançada pelo teto de um minuto por chamada; pela duração, cerca de 1.360 µUSD. A fatura não foi conferida.
+- Livro local: 167.762 µUSD comprometidos, 832.238 disponíveis. Reservas anteriores preservadas.
+- Transcrições: as três corresponderam às frases sugeridas, com diferença apenas de pontuação. Exemplo neutro: "Voltando ao vaso, o que devo testar nesta semana?". É uma amostra pequena.
+- Continuidade: a mesma ideia recebeu os turnos 1, 2 e 3; a terceira resposta retomou o teste proposto na segunda.
+- Qualidade: respostas pertinentes ao contexto, avaliadas como corretas pelo proprietário.
+- Estabilidade: sem reinicialização ou erro; heap de 289.848 bytes e PSRAM recuperada. Cada captura ficou cerca de 275 ms abaixo do tempo de relógio.
+- Quarta interação: conferida depois, com áudio sintético, em uma cópia descartável do banco e chave fictícia. Resposta 429 `PILOT_LIMIT`; operações e custo não mudaram.
+
+### Pendências
+
+- O gateway corta a fala em 280 caracteres. Uma das três respostas tinha 323, e a placa não recebeu o final, que era uma ressalva de cuidado.
+- Reprodução pelo alto-falante segue bloqueada até a conferência elétrica.
