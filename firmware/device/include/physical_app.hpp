@@ -10,6 +10,7 @@
 #include "es3c28p.hpp"
 #include "physical_art.hpp"
 #include "physical_rest.hpp"
+#include "physical_text.hpp"
 
 namespace pet::physical {
 namespace pins = pet::lab;
@@ -22,7 +23,7 @@ uint32_t voiceStarted = 0, voiceProgress = 0, playTail = 0;
 bool recording = false, playing = false, profileTextOnly = false, voiceReady = false;
 unsigned volume = 1;
 Preferences nvs;
-enum class View { Home, Settings, Networks, Edit };
+enum class View { Home, Settings, Networks, Edit, Reading };
 enum class Field { Password, Host, Token };
 View view = View::Home;
 Field field = Field::Password;
@@ -32,7 +33,15 @@ Retry wifiRetry, serviceRetry;
 struct Network { char ssid[33]{}, password[64]{}; };
 Network network{}, candidate{};
 struct Backend { char host[129]{}, token[97]{}; } backend;
-char handle[37]{}, activeId[37]{}, name[48]{}, reply[481]{};
+char handle[37]{}, activeId[37]{}, name[48]{};
+ReplyText *answer = nullptr;
+Document<1200> page;  // resposta completa, na tela de leitura
+Document<520> brief, warning;  // resumo e ressalva, na tela principal
+GFXcanvas16 *lineCanvas = nullptr;
+size_t topLine = 0, dragTop = 0;
+int dragY = -1;
+bool showReply = false, readingDirty = false, readingFrame = false;
+constexpr size_t readColumns = 26, readRows = 8, homeColumns = 52;
 int32_t networks = 0, offset = 0;
 bool ready = false, connecting = false, joining = false, scanning = false;
 bool approved = false, editError = false, muted = false, overrideMascot = false;
@@ -48,11 +57,40 @@ QueueHandle_t results = nullptr;
 const char *notice = "";
 constexpr auto background = rgb(24, 24, 47), buttonColor = rgb(52, 56, 94);
 
-void go(View value) { view = value; dirty = true; }
+void go(View value) {
+  view = value;
+  dirty = true;
+  if (value == View::Reading) readingDirty = readingFrame = true;
+}
 void state(Mood value, uint32_t now) { mood = value; stateAt = now; dirty = true; }
 void eraseNetwork(Network &value) {
   volatile char *p = reinterpret_cast<volatile char *>(&value);
   for (size_t i = 0; i < sizeof(value); ++i) p[i] = 0;
+}
+void forgetReply() {
+  clearReplyText(answer);
+  page.clear(); brief.clear(); warning.clear();
+  showReply = false;
+  topLine = 0;
+  if (view == View::Reading) go(View::Home);
+}
+// Reutiliza os campos da análise; nenhuma chamada adicional é feita para resumir.
+void keepReply(ReplyText *text) {
+  forgetReply();
+  answer = text;
+  page.add(answer->speech);
+  if (answer->caution[0]) { page.add("\n\nAtenção: "); page.add(answer->caution); }
+  page.wrap(readColumns);
+  brief.add(answer->summary[0] ? answer->summary : answer->speech);
+  brief.wrap(homeColumns);
+  if (answer->caution[0]) { warning.add("Atenção: "); warning.add(answer->caution); }
+  warning.wrap(homeColumns);
+  showReply = true;
+}
+void scrollTo(long line) {
+  const long last = page.count > readRows ? long(page.count - readRows) : 0;
+  const auto next = size_t(std::max(0L, std::min(line, last)));
+  if (next != topLine) { topLine = next; readingDirty = true; }
 }
 void work(void *data) {
   auto *job = static_cast<Job *>(data);
@@ -150,11 +188,13 @@ void service(uint32_t now) {
           state(Mood::Reply, now);
         }
         clearAudio(result.pcm, result.bytes);
+        readingDirty = readingFrame = true;
       } else if (!cancelled) {
         if (result.ok) {
           notice = "";
           strlcpy(handle, result.handle, sizeof(handle));
-          strlcpy(reply, result.speech, sizeof(reply));
+          keepReply(result.text);
+          result.text = nullptr;
           state(result.celebrate ? Mood::Celebrate : Mood::Reply, now);
           profileAt = now + 2000;
           if (result.kind == Request::Voice && VoiceHardware::speakerEnabled() && !muted &&
@@ -177,6 +217,7 @@ void service(uint32_t now) {
         }
       }
     }
+    clearReplyText(result.text);  // Resposta descartada ou cancelada.
     dirty = true;
   }
   if (recording || playing || pending || cancellation || WiFi.status() != WL_CONNECTED) return;
@@ -198,7 +239,7 @@ void finishVoice(uint32_t now) {
       ESP.getFreeHeap(), ESP.getFreePsram());
   uuid(activeId);
   cancelled = false;
-  reply[0] = 0;
+  forgetReply();
   if (ready && voiceFrames >= 1600 && dispatch(Request::Voice, voicePcm, voiceFrames * 2)) {
     voicePcm = nullptr; // A tarefa REST passa a ser dona do buffer.
     recording = false;
@@ -232,6 +273,7 @@ void tickVoice(uint32_t now) {
     if ((playTail && static_cast<int32_t>(now - playTail) >= 0) || now - voiceProgress >= 750) {
       discardVoice();
       state(Mood::Reply, now);
+      readingDirty = readingFrame = true;
     }
   }
 }
@@ -343,6 +385,7 @@ void accept(uint32_t now) {
     else strlcpy(backend.token, keyboard.value, sizeof(backend.token));
     if (storage) nvs.putBytes("backend", &backend, sizeof(backend));
     handle[0] = 0;
+    forgetReply();
     ready = false;
     serviceRetry.reset(now);
   }
@@ -351,6 +394,17 @@ void accept(uint32_t now) {
 }
 void tap(int x, int y, uint32_t now) {
   dirty = true;
+  if (view == View::Reading) {
+    if (y < 202) return;
+    const int buttons = playing ? 4 : 3;
+    switch (x * buttons / 320) {
+      case 0: go(View::Home); break;
+      case 1: scrollTo(long(topLine) - long(readRows - 1)); break;
+      case 2: scrollTo(long(topLine + readRows - 1)); break;
+      case 3: discardVoice(); state(Mood::Idle, now); readingDirty = readingFrame = true; break;
+    }
+    return;
+  }
   if (view == View::Edit) {
     if (y >= 56 && y < 200) keyboard.key((y - 56) / 36, x / 32);
     else if (y >= 200) {
@@ -387,7 +441,7 @@ void tap(int x, int y, uint32_t now) {
         WiFi.disconnect(true, false);
         eraseNetwork(network); eraseNetwork(candidate);
         if (storage) nvs.remove("wifi");
-        handle[0] = 0; notice = "Rede esquecida"; state(Mood::Offline, now);
+        handle[0] = 0; forgetReply(); notice = "Rede esquecida"; state(Mood::Offline, now);
         break;
       case 2: edit(Field::Host); break;
       case 3: edit(Field::Token); break;
@@ -399,7 +453,10 @@ void tap(int x, int y, uint32_t now) {
     }
     return;
   }
-  if (y < 202) return;
+  if (y < 204) {
+    if (answer && !recording && x >= 264 && y >= 90 && y < 166) { topLine = 0; go(View::Reading); }
+    return;
+  }
   switch (x / 54) {
     case 0:
       if (pending || cancellation) break;
@@ -429,7 +486,7 @@ void tap(int x, int y, uint32_t now) {
       if (mood != Mood::Listen) { state(Mood::Listen, now); break; }
       uuid(activeId);
       cancelled = false;
-      reply[0] = 0;
+      forgetReply();
       if (ready && dispatch(Request::Turn)) state(Mood::Think, now);
       else { notice = "Backend indisponivel"; state(Mood::Offline, now); }
       break;
@@ -448,6 +505,7 @@ void tap(int x, int y, uint32_t now) {
       if (storage) nvs.putBool("muted", muted);
       break;
     case 4:
+      showReply = false;
       notice = WiFi.status() != WL_CONNECTED ? "Wi-Fi offline" : ready ? "HTTPS pronto" :
           !physicalCa[0] ? "HTTPS bloqueado: sem CA" : time(nullptr) < 1704067200 ?
           "HTTPS bloqueado: sem relogio" : "HTTPS indisponivel";
@@ -475,7 +533,16 @@ void touch(uint32_t now) {
   for (auto &b : data) b = Wire.read();
   pins::Contacts contacts;
   if (!contacts.decode(data, sizeof(data), 1)) return;
-  if (contacts.count == 1 && !pushed) tap(contacts.screen[0].x, contacts.screen[0].y, now);
+  if (contacts.count == 1 && !pushed) {
+    const bool text = view == View::Reading && contacts.screen[0].y < 202;
+    dragY = text ? contacts.screen[0].y : -1;
+    dragTop = topLine;
+    tap(contacts.screen[0].x, contacts.screen[0].y, now);
+  } else if (contacts.count == 1 && dragY >= 0 && view == View::Reading) {
+    // Arrastar para cima avança no texto, uma linha a cada 20 px.
+    scrollTo(long(dragTop) + (dragY - contacts.screen[0].y) / 20);
+  }
+  if (!contacts.count) dragY = -1;
   pushed = contacts.count > 0;
   maxTouchUs = std::max(maxTouchUs, static_cast<uint32_t>(micros() - start));
 }
@@ -487,7 +554,44 @@ void button(int x, int y, int w, int h, const char *text) {
   screen.fillRoundRect(x + 1, y + 1, w - 2, h - 2, 5, buttonColor);
   label(x + 5, y + (h - 8) / 2, text);
 }
+void drawSummary() {
+  // Quatro linhas sob o mascote: até duas de resumo e o restante para a ressalva.
+  const size_t first = warning.count ? std::min(brief.count, size_t(2)) : std::min(brief.count, size_t(4));
+  int y = 170;
+  for (size_t i = 0; i < first; ++i, y += 9)
+    drawLine(screen, brief, i, 4, y, 1, cream, background,
+             i + 1 == first && first < brief.count, homeColumns);
+  const size_t rest = std::min(warning.count, 4 - first);
+  for (size_t i = 0; i < rest; ++i, y += 9)
+    drawLine(screen, warning, i, 4, y, 1, gold, background,
+             i + 1 == rest && rest < warning.count, homeColumns);
+}
+void drawReading() {
+  if (!readingDirty) return;
+  readingDirty = false;
+  if (!lineCanvas) lineCanvas = new (std::nothrow) GFXcanvas16(320, 20);
+  if (!lineCanvas || !lineCanvas->getBuffer()) { go(View::Home); notice = "Memoria indisponivel"; return; }
+  if (readingFrame) {
+    readingFrame = false;
+    screen.fillScreen(background);
+    const char *actions[] = {"Voltar", "Subir", "Descer", "Parar"};
+    const int buttons = playing ? 4 : 3, width = 320 / buttons;
+    for (int i = 0; i < buttons; ++i) button(i * width, 204, width, 35, actions[i]);
+  }
+  screen.fillRect(0, 0, 320, 20, background);
+  label(4, 6, "Resposta completa");
+  screen.setCursor(230, 6);
+  screen.printf("%u-%u de %u", unsigned(topLine + 1),
+      unsigned(std::min(topLine + readRows, page.count)), unsigned(page.count));
+  // Um buffer por linha evita piscar durante a rolagem.
+  for (size_t row = 0; row < readRows; ++row) {
+    lineCanvas->fillScreen(background);
+    drawLine(*lineCanvas, page, topLine + row, 4, 4, 2, cream, background);
+    screen.drawRGBBitmap(0, 22 + row * 20, lineCanvas->getBuffer(), 320, 20);
+  }
+}
 void draw(uint32_t now) {
+  if (view == View::Reading) { drawReading(); return; }
   if (dirty) {
     dirty = false;
     screen.fillScreen(background);
@@ -501,15 +605,24 @@ void draw(uint32_t now) {
                               VoiceHardware::enabled() && !VoiceHardware::speakerEnabled() ? "Sem som" :
                               VoiceHardware::enabled() ? muted ? "Mudo" : levels[volume] :
                               muted ? "Mudo" : "Texto", "Rede", "Cancelar"};
-      for (int i = 0; i < 6; ++i) button(i * 54, 202, i == 5 ? 50 : 54, 37, actions[i]);
-      screen.setCursor(8, 173); screen.setTextSize(1); screen.setTextColor(cream);
-      screen.printf("Vinculo %u | %s\n", bond, ready ? paidProvider ? "OpenAI PAGO" : "HTTPS" : "Offline");
-      if (recording) screen.print("Gravando. Parar envia; Cancelar descarta.");
-      else if (mood == Mood::Listen) screen.print("Mensagem de teste: cuidar de uma planta.");
-      else if (mood == Mood::Think) screen.print("Processando...");
-      else if (reply[0] && (mood == Mood::Reply || mood == Mood::Celebrate)) {
-        screen.write(reinterpret_cast<const uint8_t *>(reply), std::min(strlen(reply), size_t(100)));
-      } else screen.print(notice);
+      for (int i = 0; i < 6; ++i) button(i * 54, 205, i == 5 ? 50 : 54, 34, actions[i]);
+      const char *link = ready ? paidProvider ? "OpenAI PAGO" : "HTTPS" : "Offline";
+      const bool busy = recording || mood == Mood::Listen || mood == Mood::Think;
+      if (answer && !busy) {
+        // Controle ao lado do mascote; o provedor continua visível.
+        screen.fillRoundRect(266, 92, 52, 72, 5, buttonColor);
+        label(281, 106, "Ler"); label(268, 122, "resposta"); label(268, 138, "completa");
+        label(paidProvider ? 250 : 270, 5, link);
+      }
+      if (answer && showReply && !busy && mood != Mood::Error && mood != Mood::Offline) drawSummary();
+      else {
+        screen.setCursor(8, 173); screen.setTextSize(1); screen.setTextColor(cream);
+        screen.printf("Vinculo %u | %s\n", bond, link);
+        if (recording) screen.print("Gravando. Parar envia; Cancelar descarta.");
+        else if (mood == Mood::Listen) screen.print("Mensagem de teste: cuidar de uma planta.");
+        else if (mood == Mood::Think) screen.print("Processando...");
+        else screen.print(notice);
+      }
     } else if (view == View::Settings) {
       label(8, 7, "Ajustes", 2); label(8, 26, notice);
       const char *actions[] = {"Buscar Wi-Fi", "Esquecer a rede", "Endereco do backend",
@@ -543,7 +656,7 @@ void draw(uint32_t now) {
   auto current = mood;
   if (current == Mood::Idle && frequency && now - stateAt > 180000) current = Mood::Rest;
   render(art, mascot, scene, current, pose(now, current, intensity), now);
-  screen.drawRGBBitmap(56, 23, art.pixels, artWidth, artHeight);
+  screen.drawRGBBitmap(56, 22, art.pixels, artWidth, artHeight);
   ++frames;
   maxFrameUs = std::max(maxFrameUs, static_cast<uint32_t>(micros() - start));
 }

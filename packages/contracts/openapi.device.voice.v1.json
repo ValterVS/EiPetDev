@@ -62,7 +62,7 @@
         ],
         "responses": {
           "200": {
-            "description": "PCM mono, 16 kHz, s16le, com comprimento explícito",
+            "description": "PCM mono, 16 kHz, s16le, com comprimento explícito, até 120 s (3.840.000 bytes)",
             "content": {
               "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
             }

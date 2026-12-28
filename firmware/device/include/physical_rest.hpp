@@ -4,6 +4,8 @@
 #include <WiFiClientSecure.h>
 #include <esp_system.h>
 #include <ctime>
+#include <memory>
+#include <new>
 #include "physical_audio.hpp"
 
 #if __has_include("physical_ca.local.hpp")
@@ -21,11 +23,18 @@ struct Job {
   size_t bytes = 0;
   bool speak = false;
 };
+// Capacidades em bytes UTF-8 para os limites do contrato (900, 300 e 180 caracteres).
+struct ReplyText { char speech[3601]{}, summary[1201]{}, caution[721]{}; };
+inline void clearReplyText(ReplyText *&text) {
+  clearAudio(text, sizeof(ReplyText));
+  text = nullptr;
+}
 struct Result {
   Request kind;
   uint32_t stackFreeBytes = 0;
   bool ok = false;
-  char handle[37]{}, speech[481]{}, profile[1024]{};
+  char handle[37]{}, profile[1024]{};
+  ReplyText *text = nullptr;  // PSRAM; quem recebe o resultado libera.
   bool celebrate = false;
   bool voiceReady = false;
   bool conversationGone = false;
@@ -61,7 +70,7 @@ inline void uuid(char (&out)[37]) {
 }
 class ResponseBuffer : public Stream {
  public:
-  char body[4097]{};
+  char body[8193]{};
   size_t size = 0;
   bool overflow = false;
   size_t write(uint8_t b) override { return write(&b, 1); }
@@ -147,7 +156,7 @@ inline Result request(const Job &job) {
   if (job.kind == Request::Cancel) { result.ok = status == 204; return result; }
   if (job.kind == Request::Speech) {
     const int size = http.getSize();
-    if (status != 200 || size < 3200 || size > int(pcmCapacity) || size % 2 ||
+    if (status != 200 || size < 3200 || size > int(speechCapacity) || size % 2 ||
         http.header("Content-Type") != "application/octet-stream") return result;
     auto *buf = static_cast<uint8_t *>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
     if (!buf) return result;
@@ -165,8 +174,10 @@ inline Result request(const Job &job) {
   result.conversationGone = status == 404 && job.handle[0] &&
       (job.kind == Request::Turn || job.kind == Request::Voice);
   result.pilotLimit = status == 429 && job.kind == Request::Voice;
-  if (status != 200 || http.getSize() > 4096) return result;
-  ResponseBuffer response;
+  if (status != 200 || http.getSize() > 8192) return result;
+  std::unique_ptr<ResponseBuffer> buffer(new (std::nothrow) ResponseBuffer);
+  if (!buffer) return result;
+  auto &response = *buffer;
   if (http.writeToStream(&response) < 0 || response.overflow) return result;
   StaticJsonDocument<3072> doc;
   if (deserializeJson(doc, response.body, response.size, DeserializationOption::NestingLimit(6)) ||
@@ -185,11 +196,20 @@ inline Result request(const Job &job) {
   } else {
     const char *handle = doc["handle"] | "";
     const char *speech = doc["speech"] | "";
-    if (!uuidValid(handle) || !*speech || strlen(speech) >= sizeof(result.speech) ||
+    const char *summary = doc["summary"] | "";
+    const char *caution = doc["caution"] | "";
+    if (!uuidValid(handle) || !*speech || strlen(speech) >= sizeof(ReplyText::speech) ||
+        strlen(summary) >= sizeof(ReplyText::summary) ||
+        strlen(caution) >= sizeof(ReplyText::caution) ||
         !knownProvider(doc["provider"] | "") || !doc["turns"].is<unsigned>() ||
         !doc["temporary"].is<bool>()) return result;
     strlcpy(result.handle, handle, sizeof(result.handle));
-    strlcpy(result.speech, speech, sizeof(result.speech));
+    void *memory = heap_caps_malloc(sizeof(ReplyText), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!memory) return result;
+    result.text = new (memory) ReplyText;
+    strlcpy(result.text->speech, speech, sizeof(result.text->speech));
+    strlcpy(result.text->summary, summary, sizeof(result.text->summary));
+    strlcpy(result.text->caution, caution, sizeof(result.text->caution));
     result.celebrate = !strcmp(doc["reaction"] | "", "sparkle") ||
         !strcmp(doc["reaction"] | "", "bounce");
     result.ok = true;

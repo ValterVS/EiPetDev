@@ -189,6 +189,8 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   const inputs = [];
   let heard = 0;
   let answering = "simulated";
+  const longSpeech = `${"Ação rápida já é útil. ".repeat(36)}Não atrase a rega.`;
+  assert.ok(longSpeech.length > 800 && longSpeech.length <= 900);
   let cancelledStart;
   const started = new Promise((resolve) => {
     cancelledStart = resolve;
@@ -214,10 +216,11 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
       }
       if (url.endsWith("/turns") && JSON.parse(req.body).handle === goneHandle)
         return Response.json({ code: "HANDLE" }, { status: 404 });
-      return Response.json({ provider: answering, speech: "resposta simulada" });
+      return Response.json({ provider: answering, speech: longSpeech });
     },
     async (speech) => {
-      assert.equal(speech, "resposta simulada");
+      // A fala completa chega ao sintetizador, com acentos e a ressalva final.
+      assert.equal(speech, longSpeech);
       return Buffer.alloc(3200, 7);
     },
   );

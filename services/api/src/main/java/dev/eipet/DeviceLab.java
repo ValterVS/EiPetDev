@@ -175,6 +175,11 @@ class DeviceLab {
                 key,
                 "speech",
                 analysis.speech(),
+                // Campos já avaliados: resumo e ressalva para a tela, sem outra chamada.
+                "summary",
+                analysis.summary(),
+                "caution",
+                analysis.risks().get(0),
                 "emotion",
                 analysis.emotion(),
                 "reaction",

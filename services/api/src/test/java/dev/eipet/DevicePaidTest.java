@@ -37,6 +37,9 @@ class DevicePaidTest {
     static final AtomicInteger transcriptions = new AtomicInteger();
     static final AtomicInteger evaluations = new AtomicInteger();
     static volatile boolean failTranscription;
+    // Resposta no limite do contrato, com acentos e a ressalva no final.
+    static final String LONG =
+            "Ação rápida já é útil. ".repeat(37) + "Não atrase a rega necessária.";
 
     static class Fake implements Provider {
         public Answer<Analysis> evaluate(String idea) {
@@ -45,7 +48,22 @@ class DevicePaidTest {
 
         public Answer<Conversation> converse(Context context) {
             evaluations.incrementAndGet();
-            return new Answer<>(new Simulated().converse(context).value(), 100, 50);
+            var base = new Simulated().converse(context).value();
+            var a = base.analysis();
+            var analysis =
+                    new Analysis(
+                            a.title(),
+                            a.summary(),
+                            a.assessment(),
+                            a.strengths(),
+                            a.risks(),
+                            a.hypotheses(),
+                            a.nextAction(),
+                            a.question(),
+                            LONG,
+                            a.emotion(),
+                            a.reaction());
+            return new Answer<>(new Conversation(analysis, base.memory()), 100, 50);
         }
 
         public Answer<String> transcribe(byte[] wav) {
@@ -111,6 +129,8 @@ class DevicePaidTest {
 
     @Test
     void threeInteractionsOneConversationAndNoMore() throws Exception {
+        assertThat(LONG.length()).isBetween(880, 900);
+        db.update("update local_profile set history_enabled=true where id=1");
         mvc.perform(get("/api/device/v1/hello").header("Authorization", "Bearer " + TOKEN))
                 .andExpect(jsonPath("$.provider").value("openai"));
         // Texto avulso não gera avaliação paga.
@@ -123,6 +143,9 @@ class DevicePaidTest {
                 turn("voice", null)
                         .andExpect(jsonPath("$.provider").value("openai"))
                         .andExpect(jsonPath("$.turns").value(1))
+                        .andExpect(jsonPath("$.speech").value(LONG))
+                        .andExpect(jsonPath("$.summary").isNotEmpty())
+                        .andExpect(jsonPath("$.caution").isNotEmpty())
                         .andReturn()
                         .getResponse()
                         .getContentAsString();
@@ -130,6 +153,13 @@ class DevicePaidTest {
         // A mesma transcrição não paga duas avaliações, e o mesmo pedido não repete.
         turn("voice", handle).andExpect(status().isConflict());
         audio(first).andExpect(status().isConflict());
+
+        assertThat(
+                        db.queryForObject(
+                                "select analysis->>'speech' from interactions order by created_at"
+                                        + " desc limit 1",
+                                String.class))
+                .isEqualTo(LONG);
 
         audio(UUID.randomUUID()).andExpect(status().isOk());
         turn("voice", handle).andExpect(jsonPath("$.turns").value(2));

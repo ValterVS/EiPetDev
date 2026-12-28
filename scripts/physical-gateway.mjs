@@ -3,7 +3,14 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { isIPv4 } from "node:net";
 import { pathToFileURL } from "node:url";
-import { maxPcm, normalizePcm, synthesize, validPcm, voiceTurnId } from "./physical-voice.mjs";
+import {
+  maxPcm,
+  normalizePcm,
+  synthesize,
+  validPcm,
+  validSpeech,
+  voiceTurnId,
+} from "./physical-voice.mjs";
 
 const prefix = "/api/device/v1";
 const uuid = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
@@ -138,7 +145,7 @@ export function gateway(
             const item = pendingSpeech.get(id);
             pendingSpeech.delete(id);
             pcm = await tts(item.text, signal);
-            if (!validPcm(pcm.length)) return fail(502, "SPEECH");
+            if (!validSpeech(pcm.length)) return fail(502, "SPEECH");
             res.writeHead(200, {
               "Content-Type": "application/octet-stream",
               "Content-Length": pcm.length,
@@ -188,7 +195,7 @@ export function gateway(
           if (req.headers["eipet-speech"] === "1") {
             if (pendingSpeech.size >= 4) pendingSpeech.delete(pendingSpeech.keys().next().value);
             pendingSpeech.set(id, {
-              text: [...answer.speech].slice(0, 280).join(""),
+              text: answer.speech,
               until: Date.now() + 25000,
             });
           }

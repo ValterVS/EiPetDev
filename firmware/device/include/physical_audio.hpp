@@ -5,7 +5,8 @@
 #include <esp_heap_caps.h>
 
 namespace pet::physical {
-constexpr size_t pcmCapacity = 16000 * 2 * 30;
+constexpr size_t pcmCapacity = 16000 * 2 * 30;  // captura
+constexpr size_t speechCapacity = 16000 * 2 * 120;  // resposta falada, em PSRAM
 struct VoicePins {
   bool verified;
   int mclk, bclk, ws, espTx, espRx, amp;

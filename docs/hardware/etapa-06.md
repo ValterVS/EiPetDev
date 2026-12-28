@@ -185,5 +185,17 @@ Antes da ativação houve backup do banco, com restauração conferida em contai
 
 ### Pendências
 
-- O gateway corta a fala em 280 caracteres. Uma das três respostas tinha 323, e a placa não recebeu o final, que era uma ressalva de cuidado.
+- Na imagem `bec0953`, a tela desenhava somente os primeiros 100 bytes de cada resposta e não exibia acentos; o gateway cortava em 280 caracteres apenas o texto enviado ao TTS. Corrigido depois do piloto (seção seguinte). Uma versão anterior deste registro atribuía ao gateway o corte na tela.
 - Reprodução pelo alto-falante segue bloqueada até a conferência elétrica.
+
+## Resposta completa na placa (28/12/2026, ainda não gravada)
+
+- Tela principal: mascote no centro, até quatro linhas com o resumo da análise (`summary`) e a primeira ressalva (`risks`), sem chamada adicional de IA. Trechos que não cabem terminam em reticências. O controle **Ler resposta completa** fica ao lado do mascote.
+- Leitura: a fala inteira seguida da ressalva, em fonte ampliada, com arrasto por toque e botões Subir e Descer.
+- Acentos desenhados sobre a fonte do Adafruit GFX, inclusive `ã` e `õ`.
+- O contrato v1 do dispositivo ganhou `summary` e `caution`, opcionais e aditivos. A placa reserva o texto em PSRAM e aceita até 900 caracteres de fala.
+- TTS: o gateway envia a fala inteira ao eSpeak NG. O limite passou de 30 s para 120 s, somente na reprodução; acima disso a síntese falha em vez de cortar. A captura continua limitada a 30 s.
+- O histórico já guardava a análise inteira; o teste agora confirma uma fala de 880 caracteres.
+- A transcrição enviada à avaliação continua limitada a 280 caracteres (cerca de 20 s de fala). Fica fora desta correção.
+
+Verificado no PC com provedor simulado: 65 testes Java, testes do gateway, testes C++ do texto com sanitizadores em container, renderização das linhas com a fonte real e síntese de 782 caracteres em 48 s de áudio, contra o corte anterior em 30 s. Rolagem por toque, memória em uso e layout na placa ainda não foram verificados. O amplificador permanece bloqueado, portanto não há reprodução no alto-falante.

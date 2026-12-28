@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 
 export const maxPcm = 960000;
 export const validPcm = (size) => size >= 3200 && size <= maxPcm && size % 2 === 0;
+// A resposta falada é maior que a captura: até 120 s. Acima disso a síntese falha, sem cortar.
+export const maxSpeech = 16000 * 2 * 120;
+export const validSpeech = (size) => size >= 3200 && size <= maxSpeech && size % 2 === 0;
 
 const maxGain = 10 ** (36 / 20);
 const targetPeak = 16384; // -6 dBFS
@@ -92,7 +95,8 @@ export async function synthesize(text, signal) {
     "espeak-ng",
     ["-v", "pt-br", "--stdin", "--stdout"],
     text,
-    2000000,
+    // WAV a 22.050 Hz, com folga sobre os 120 s.
+    44100 * 125,
     signal,
   );
   try {
@@ -105,7 +109,7 @@ export async function synthesize(text, signal) {
         "-i",
         "pipe:0",
         "-t",
-        "30",
+        "121",
         "-ac",
         "1",
         "-ar",
@@ -115,7 +119,7 @@ export async function synthesize(text, signal) {
         "pipe:1",
       ],
       wav,
-      maxPcm,
+      maxSpeech,
       signal,
     );
   } finally {
