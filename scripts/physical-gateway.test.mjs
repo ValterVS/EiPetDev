@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { configuration, deviceRoute, gateway } from "./physical-gateway.mjs";
-import { voiceTurnId } from "./physical-voice.mjs";
+import { normalizePcm, voiceTurnId } from "./physical-voice.mjs";
 
 const token = "a".repeat(48);
 const upstream = "b".repeat(48);
@@ -32,6 +32,45 @@ test("opt-in com endereços privados, credenciais separadas e simulador", () => 
     { EIPET_DEVICE_TOKEN: token },
   ])
     assert.throws(() => configuration({ ...env, ...change }));
+});
+
+// Sinal sintético: ruído determinístico e, se pedido, rajadas de tom como sílabas.
+function synthetic(tone, { noise = 20, dc = 0, samples = 32000 } = {}) {
+  const pcm = Buffer.alloc(samples * 2);
+  let seed = 7;
+  for (let i = 0; i < samples; i++) {
+    seed = (seed * 48271) % 2147483647;
+    const speech = i % 8000 < 4000 ? tone * Math.sin((2 * Math.PI * 440 * i) / 16000) : 0;
+    pcm.writeInt16LE(Math.round(speech + dc + (seed % (2 * noise + 1)) - noise), i * 2);
+  }
+  return pcm;
+}
+const peakOf = (pcm) => {
+  let peak = 0;
+  for (let at = 0; at < pcm.length; at += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(at)));
+  return peak;
+};
+
+test("normaliza fala fraca, limita o ganho e preserva silêncio", () => {
+  const speech = synthetic(500, { dc: 300 });
+  const gain = normalizePcm(speech);
+  assert.ok(gain > 29 && gain < 31);
+  assert.ok(peakOf(speech) > 15500 && peakOf(speech) < 17500);
+  const weak = synthetic(120, { noise: 5 });
+  assert.equal(Math.round(normalizePcm(weak)), 36);
+  const click = synthetic(0);
+  click.writeInt16LE(20000, 1000);
+  for (const quiet of [synthetic(0), synthetic(40, { noise: 2 }), click, Buffer.alloc(3200)]) {
+    const before = Buffer.from(quiet);
+    assert.equal(normalizePcm(quiet), 0);
+    assert.ok(quiet.equals(before));
+  }
+  const loud = synthetic(30000);
+  assert.equal(normalizePcm(loud), 0);
+  const spiky = synthetic(500);
+  spiky.writeInt16LE(30000, 2000);
+  assert.ok(normalizePcm(spiky) > 29);
+  assert.equal(peakOf(spiky), 32767);
 });
 
 test("rotas administrativas, mídia e variantes não atravessam o gateway", () => {
@@ -143,6 +182,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
 
   const handle = "11111111-1111-4111-8111-111111111111";
   const inputs = [];
+  let heard = 0;
   let cancelledStart;
   const started = new Promise((resolve) => {
     cancelledStart = resolve;
@@ -163,6 +203,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
             }),
           );
         }
+        heard = peakOf(req.body);
         return Response.json({ text: "fixture sintética" });
       }
       if (url.endsWith("/turns") && JSON.parse(req.body).handle === goneHandle)
@@ -178,7 +219,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   await once(voice, "listening");
   t.after(() => new Promise((resolve) => voice.close(resolve)));
   const pcm = Buffer.alloc(3200, 42);
-  const postVoice = (operationId, target = voice, conversation = handle) =>
+  const postVoice = (operationId, target = voice, conversation = handle, body = pcm) =>
     call(
       "/api/device/v1/voice",
       {
@@ -186,13 +227,13 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/octet-stream",
-          "Content-Length": pcm.length,
+          "Content-Length": body.length,
           "Idempotency-Key": operationId,
           "Conversation-Handle": conversation,
           "EiPet-Speech": "1",
         },
       },
-      pcm,
+      body,
       target,
     );
   assert.equal(await postVoice(id, server), 404);
@@ -214,6 +255,10 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   const goneId = "44444444-4444-4444-8444-444444444444";
   assert.equal(await postVoice(goneId, voice, goneHandle), 404);
   assert.equal(await call(`/api/device/v1/speech/${goneId}`, {}, undefined, voice), 404);
+  // O transcritor recebe o PCM normalizado.
+  const faint = "55555555-5555-4555-8555-555555555555";
+  assert.equal(await postVoice(faint, voice, handle, synthetic(500, { samples: 16000 })), 200);
+  assert.ok(heard > 15500 && heard < 17500);
   const inFlight = postVoice(cancelledId);
   await started;
   assert.equal(
@@ -229,5 +274,5 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   );
   assert.equal(await inFlight, 502);
   assert.equal(await postVoice(cancelledId), 409);
-  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 2);
+  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 3);
 });

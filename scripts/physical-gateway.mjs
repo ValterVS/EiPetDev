@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { isIPv4 } from "node:net";
 import { pathToFileURL } from "node:url";
-import { maxPcm, synthesize, validPcm, voiceTurnId } from "./physical-voice.mjs";
+import { maxPcm, normalizePcm, synthesize, validPcm, voiceTurnId } from "./physical-voice.mjs";
 
 const prefix = "/api/device/v1";
 const uuid = "[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}";
@@ -72,7 +72,12 @@ export function configuration(env) {
     voice: env.EIPET_PHYSICAL_VOICE === "true",
   };
 }
-export function gateway(options, fetchUpstream = fetch, tts = synthesize) {
+export function gateway(
+  options,
+  fetchUpstream = fetch,
+  tts = synthesize,
+  normalize = normalizePcm,
+) {
   const expected = Buffer.from(`Bearer ${options.token}`);
   const cancelled = new Map();
   const pendingSpeech = new Map();
@@ -144,6 +149,7 @@ export function gateway(options, fetchUpstream = fetch, tts = synthesize) {
           }
           pcm = await bounded(req.iterator({ destroyOnReturn: false }), maxPcm, true);
           if (pcm.length !== length) return fail(400, "INPUT");
+          normalize(pcm);
           const upstream = (path, payload, type, operationId) =>
             fetchUpstream(`http://127.0.0.1:8090${prefix}/${path}`, {
               method: "POST",

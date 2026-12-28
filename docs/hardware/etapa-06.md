@@ -6,7 +6,7 @@ O driver prevê ES8311 escravo, 16 kHz, amostras de 16 bits, MCLK de 4,096 MHz e
 
 O toque em Gravar aloca até 960.000 bytes em PSRAM. Parar, ou atingir 30 s, envia automaticamente; Cancelar descarta e interrompe a reprodução. O SDK mantém pequenos buffers DMA internos. O cursor da conversa é reutilizado, e o cancelamento atinge tanto a transcrição quanto a avaliação. O dispositivo não repete POST automaticamente. O perfil de voz do painel continua podendo suprimir reprodução. A resposta textual permanece disponível quando a síntese falha.
 
-O [contrato de voz](../../packages/contracts/openapi.device.voice.v1.json) se soma ao contrato Spring existente. O gateway só habilita voz com `EIPET_PHYSICAL_VOICE=true`, após autenticação e validação TLS da Etapa 05. Encaminha PCM ao transcritor simulado e o texto ao motor de conversa. A fala é liberada uma vez pelo identificador do pedido e expira em 25 s. O gateway usa `espeak-ng` e `ffmpeg` no PATH no Mac ou Windows. O texto vai pelo stdin, WAV e PCM transitam em memória e nenhum arquivo de áudio é gravado. Somente o histórico textual segue a política de privacidade já existente. [eSpeak NG](https://github.com/espeak-ng/espeak-ng)
+O [contrato de voz](../../packages/contracts/openapi.device.voice.v1.json) se soma ao contrato Spring existente. O gateway só habilita voz com `EIPET_PHYSICAL_VOICE=true`, após autenticação e validação TLS da Etapa 05. Normaliza o PCM em memória e o encaminha ao transcritor simulado, e o texto ao motor de conversa. A fala é liberada uma vez pelo identificador do pedido e expira em 25 s. O gateway usa `espeak-ng` e `ffmpeg` no PATH no Mac ou Windows. O texto vai pelo stdin, WAV e PCM transitam em memória e nenhum arquivo de áudio é gravado. Somente o histórico textual segue a política de privacidade já existente. [eSpeak NG](https://github.com/espeak-ng/espeak-ng)
 
 Para verificar sem placa, execute `node --test scripts/physical-gateway.test.mjs`, `python3 -B firmware/device/test/upload_guard.py` e `pio run -d firmware/device -e es3c28p_physical`. A proteção de upload é a mesma da Etapa 05. Confirme a porta e o binário e obtenha autorização específica antes de qualquer gravação. Capture as primeiras medições de nível, silêncio, reprodução, interrupção e memória somente após liberar o hardware.
 
@@ -14,14 +14,14 @@ Para verificar sem placa, execute `node --test scripts/physical-gateway.test.mjs
 
 Fontes: esquema de 11/06/2025, manual CR2025-MI6875 e especificação CR2025-MI6872, com os mesmos SHA-256 do [registro de hardware](hipoteses.md#fontes-do-fabricante). É uma análise de documentos; **nenhum item abaixo foi medido ou lido na unidade**.
 
-| Item | O que os documentos mostram |
-| --- | --- |
-| Codec U5 | ES8311, I²C 0x18. MCLK no GPIO4, SCLK no GPIO5, LRCK no GPIO7 |
-| Dados I²S | A rede `I2S_DO` liga o GPIO6 ao pino 7, `ASDOUT` (saída do codec). A rede `I2S_DI` liga o GPIO8 ao pino 9, `DSDIN` (entrada do codec). Portanto **`espRx=6` e `espTx=8`**. Os nomes “input/output” da LCDWIKI são do ponto de vista do codec |
-| Amplificador U6 | SC8002B no esquema, FM8002E no manual. Alimentação de 5 V, saída em ponte em JP3 |
-| Habilitação | GPIO1 no pino 1 `SHUTDOWN`, com R26 de 10 kΩ para 3V3. Desligado por padrão, habilita em nível baixo |
-| Alto-falante | Máximo declarado de 1,5 W em 8 Ω ou 2 W em 4 Ω. A carga da unidade é desconhecida |
-| Microfone | LMA2718B381 analógico em `MIC1P`/`MIC1N`, `digitalMic=false`. O slot de captura 0 é provisório |
+| Item            | O que os documentos mostram                                                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codec U5        | ES8311, I²C 0x18. MCLK no GPIO4, SCLK no GPIO5, LRCK no GPIO7                                                                                                                                                                                |
+| Dados I²S       | A rede `I2S_DO` liga o GPIO6 ao pino 7, `ASDOUT` (saída do codec). A rede `I2S_DI` liga o GPIO8 ao pino 9, `DSDIN` (entrada do codec). Portanto **`espRx=6` e `espTx=8`**. Os nomes “input/output” da LCDWIKI são do ponto de vista do codec |
+| Amplificador U6 | SC8002B no esquema, FM8002E no manual. Alimentação de 5 V, saída em ponte em JP3                                                                                                                                                             |
+| Habilitação     | GPIO1 no pino 1 `SHUTDOWN`, com R26 de 10 kΩ para 3V3. Desligado por padrão, habilita em nível baixo                                                                                                                                         |
+| Alto-falante    | Máximo declarado de 1,5 W em 8 Ω ou 2 W em 4 Ω. A carga da unidade é desconhecida                                                                                                                                                            |
+| Microfone       | LMA2718B381 analógico em `MIC1P`/`MIC1N`, `digitalMic=false`. O slot de captura 0 é provisório                                                                                                                                               |
 
 Como a saída é em ponte, nenhum terminal do alto-falante pode ir ao GND.
 
