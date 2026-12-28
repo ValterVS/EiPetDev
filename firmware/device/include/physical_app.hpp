@@ -11,6 +11,12 @@
 #include "physical_art.hpp"
 #include "physical_rest.hpp"
 #include "physical_text.hpp"
+#ifdef EIPET_SPEAKER_TEST
+#if !__has_include("physical_speaker.local.hpp")
+#error "Gere a frase local com: node scripts/speaker-phrase.mjs"
+#endif
+#include "physical_speaker.local.hpp"
+#endif
 
 namespace pet::physical {
 namespace pins = pet::lab;
@@ -681,6 +687,17 @@ void console() {
           static_cast<unsigned long>(restJobs), static_cast<unsigned long>(minRestStack));
       if (restTurns) Serial.printf("rest_turns=%lu rest_turn_stack_min_bytes=%lu\n",
           static_cast<unsigned long>(restTurns), static_cast<unsigned long>(minTurnStack));
+#ifdef EIPET_SPEAKER_TEST
+    } else if (!strcmp(line, "speaker-test")) {
+      if (recording || playing || pending || cancellation)
+        Serial.println("alto-falante: ocupado");
+      else {
+        const char *failure = voice.speakerTest(benchPhrase, sizeof(benchPhrase) / 2);
+        Serial.printf("alto-falante: %s; amplificador %s\n",
+            failure ? failure : "reproducao concluida",
+            voice.amplifierOff() ? "desligado" : "LIGADO");
+      }
+#endif
     } else if (!strncmp(line, "clock ", 6)) {
       char *end = nullptr;
       const auto epoch = strtoull(line + 6, &end, 10);

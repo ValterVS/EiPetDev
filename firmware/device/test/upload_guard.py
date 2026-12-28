@@ -32,6 +32,9 @@ class Guard(unittest.TestCase):
             self.assertEqual(config[profile]["extra_scripts"], "pre:no_upload.py")
         self.assertEqual(config["env:es3c28p_lab"]["build_src_filter"], "+<es3c28p.cpp>")
         self.assertEqual(config["env:es3c28p_physical"]["extends"], "env:es3c28p_lab")
+        self.assertEqual(config["env:es3c28p_speaker"]["extends"], "env:es3c28p_physical")
+        # O código que liga o amplificador sem ficha só existe no perfil de ensaio.
+        self.assertNotIn("EIPET_SPEAKER_TEST", config["env:es3c28p_physical"]["build_flags"])
 
     def test_physical_requires_explicit_matching_usb_port(self):
         port = "/dev/cu.usbmodem11301"
@@ -53,6 +56,8 @@ class Guard(unittest.TestCase):
         with patch.dict(sys.modules, {"SCons": Mock(), "SCons.Script": script,
                                       "serial.tools.list_ports": ports}), patch.dict(
                                           os.environ, {"EIPET_PHYSICAL_UPLOAD_PORT": port}):
+            runpy.run_path(str(root / "no_upload.py"))
+            settings["PIOENV"] = "es3c28p_speaker"
             runpy.run_path(str(root / "no_upload.py"))
             for changes in ({"arguments": {}}, {"profile": "s3_compile"},
                             {"port": "/dev/cu.usbmodem101"}):

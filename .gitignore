@@ -26,3 +26,4 @@ Thumbs.db
 *.key
 firmware/device/include/physical_ca.local.hpp
 firmware/device/include/physical_audio.local.hpp
+firmware/device/include/physical_speaker.local.hpp

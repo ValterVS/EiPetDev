@@ -260,3 +260,32 @@ Pendentes na placa:
 4. compatibilidade do alto-falante, conforme a seção anterior.
 
 O tratamento da transcrição está verificado somente por testes automatizados no PC.
+
+## Ensaio controlado do alto-falante (28/12/2026, preparado, não executado)
+
+O proprietário autorizou preparar o ensaio com o alto-falante recebido, sem impedância nem potência confirmadas. **A imagem normal continua com o amplificador bloqueado.**
+
+### Configuração pelos documentos
+
+| Ponto                                                                                        | Documento                                                                                                                                                             |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saída de fundo de escala do DAC: AVDD/3,3 = 1 Vrms                                           | [Folha do ES8311](https://www.lcdwiki.com/res/PublicFile/ES8311_DS.pdf), rev. 8.0, p. 12 (SHA-256 `ef8f40d13122edc2fd741aaff41fee7591664729fdc982b06e1b33881ebe0485`) |
+| Volume `0x32`: 0,5 dB por passo, `0xBF` = 0 dB. `0x31` bits 6 e 5 silenciam                  | Mesma folha, p. 25                                                                                                                                                    |
+| Entrada `OUTN` por 20 kΩ, realimentação de 20 kΩ: ganho 2 em ponte. `+IN` ligado ao `BYPASS` | Esquema de 11/06/2025                                                                                                                                                 |
+| `SHUTDOWN` no GPIO1, com pull-up: desligado por padrão, liga em nível baixo                  | Esquema e folha do FM8002E                                                                                                                                            |
+
+Na imagem normal, `0x32=0x40` equivale a -63,5 dB.
+
+### Modo de ensaio
+
+- Perfil separado `es3c28p_speaker`. O perfil `es3c28p_physical` não contém o código que liga o amplificador sem a verificação do alto-falante.
+- Uma reprodução por comando serial `speaker-test`; nada é reproduzido na inicialização.
+- Frase "Teste de som do EiPet." (1,6 s), gerada no PC pelo eSpeak NG e gravada na imagem. O arquivo gerado não é versionado.
+- Dois limites fixos: codec em -20 dB (`0x97`, conferido por leitura antes de ligar) e amostras em um oitavo (-18 dBFS). Não há ajuste nem aumento automático.
+- O amplificador desliga ao terminar ou em qualquer falha, e um temporizador de 5 s o desliga mesmo se a escrita travar. Reinicialização também desliga, pelo pull-up.
+
+### Estimativa, não medição
+
+No pior caso de leitura dos documentos (2 Vrms diferenciais na entrada e ganho 2), os dois limites dão cerca de 50 mVrms: 0,6 mW em 4 Ω ou 0,3 mW em 8 Ω, para um seno no teto; a fala fica abaixo. Se um dos limites falhar, o outro mantém menos de 65 mW em 4 Ω. A conta supõe placa igual ao esquema. O som pode ficar muito baixo ou inaudível; qualquer mudança de nível exige nova autorização.
+
+Antes de gravar: conferir o conector sem forçar, sem ligar nenhum terminal ao GND, sem bateria. Depois do ensaio, voltar à imagem normal.

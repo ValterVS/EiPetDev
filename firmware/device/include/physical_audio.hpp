@@ -3,6 +3,10 @@
 #include <Wire.h>
 #include <driver/i2s.h>
 #include <esp_heap_caps.h>
+#ifdef EIPET_SPEAKER_TEST
+#include <esp_timer.h>
+#include "physical_speaker.hpp"
+#endif
 
 namespace pet::physical {
 constexpr size_t pcmCapacity = 16000 * 2 * 30;  // captura
@@ -30,6 +34,37 @@ inline void clearAudio(void *data, size_t size) {
 class VoiceHardware {
   static constexpr i2s_port_t port = I2S_NUM_0;
   bool running = false;
+#ifdef EIPET_SPEAKER_TEST
+  bool bench = false;  // Só durante um ensaio pedido pela serial.
+  esp_timer_handle_t deadline = nullptr;
+  // Desliga mesmo se a escrita de áudio travar.
+  static void cutAmplifier(void *) { digitalWrite(voicePins.amp, voicePins.ampActiveLow); }
+  bool write(const int16_t *source, size_t frames) {
+    int16_t block[512];
+    for (size_t at = 0; at < frames; at += 256) {
+      const size_t count = std::min(frames - at, size_t(256));
+      for (size_t i = 0; i < count; ++i)
+        block[i * 2] = block[i * 2 + 1] = source ? benchSample(source[at + i]) : 0;
+      size_t bytes = 0;
+      if (i2s_write(port, block, count * 4, &bytes, pdMS_TO_TICKS(200)) != ESP_OK ||
+          bytes != count * 4) return false;
+    }
+    return true;
+  }
+  const char *benchPlay(const int16_t *phrase, size_t frames) {
+    if (!start(true)) return "codec nao iniciou";
+    if (!reg(0x31, 0x60) || !reg(0x32, benchDacVolume) || readReg(0x32) != benchDacVolume)
+      return "volume do codec nao confirmado";
+    if (!write(nullptr, 2048) || !reg(0x31, 0x00)) return "saida de audio falhou";
+    if (esp_timer_start_once(deadline, benchDeadlineMs * 1000ULL) != ESP_OK)
+      return "sem temporizador";
+    digitalWrite(voicePins.amp, !voicePins.ampActiveLow);  // Único ponto que liga.
+    // Silêncio antes da fala cobre os 100 ms de ativação; depois, esvazia o DMA.
+    if (!write(nullptr, 2400) || !write(phrase, frames) || !write(nullptr, 4096))
+      return "reproducao interrompida";
+    return nullptr;
+  }
+#endif
   void amplifier(bool on) {
     digitalWrite(voicePins.amp, (on && voicePins.speakerVerified) != voicePins.ampActiveLow);
   }
@@ -47,6 +82,26 @@ class VoiceHardware {
     return Wire.read();
   }
  public:
+#ifdef EIPET_SPEAKER_TEST
+  // Uma reprodução por comando. Retorna nullptr ao concluir; o amplificador sempre é desligado.
+  const char *speakerTest(const int16_t *phrase, size_t frames) {
+    if (!enabled() || running || !frames || frames > benchMaxFrames) return "bloqueado ou ocupado";
+    if (!deadline) {
+      esp_timer_create_args_t args{};
+      args.callback = cutAmplifier;
+      args.name = "amp-off";
+      if (esp_timer_create(&args, &deadline) != ESP_OK) return "sem temporizador";
+    }
+    bench = true;
+    const char *failure = benchPlay(phrase, frames);
+    stop();  // Desliga o amplificador, silencia o codec e remove o I2S.
+    holdAmplifierOff();
+    esp_timer_stop(deadline);
+    bench = false;
+    return failure;
+  }
+  bool amplifierOff() const { return digitalRead(voicePins.amp) == voicePins.ampActiveLow; }
+#endif
   static constexpr bool enabled() {
     return voicePins.verified && voicePins.mclk == 4 && voicePins.bclk == 5 &&
         voicePins.ws == 7 && voicePins.amp == 1 && voicePins.ampActiveLow &&
@@ -62,7 +117,12 @@ class VoiceHardware {
     amplifier(false);
   }
   bool start(bool playback) {
-    if (!enabled() || (playback && !speakerEnabled()) || running || readReg(0xfd) != 0x83 || readReg(0xfe) != 0x11)
+#ifdef EIPET_SPEAKER_TEST
+    const bool allowed = speakerEnabled() || bench;
+#else
+    const bool allowed = speakerEnabled();
+#endif
+    if (!enabled() || (playback && !allowed) || running || readReg(0xfd) != 0x83 || readReg(0xfe) != 0x11)
       return false;
     holdAmplifierOff();
     i2s_config_t config{};
