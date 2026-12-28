@@ -97,7 +97,7 @@ Desligado por padrão. A simulação continua exigindo `EIPET_TEST=true`; o modo
 - Cada áudio válido reserva uma interação no banco antes da chamada paga (migração `V4`). Falha, cancelamento ou reinício não devolvem a interação. O padrão são três; um piloto registrado não muda de limite. Um novo piloto é outro `EIPET_DEVICE_PILOT_ID`, sem alterar o código.
 - Cada transcrição concluída permite uma avaliação. Texto avulso é recusado. Não há repetição automática no firmware, no gateway nem no SDK.
 - Orçamento acumulado de US$ 1,00, tetos por operação e reservas anteriores seguem as regras de [integração e piloto](../piloto.md). **Use o mesmo banco do livro de custos**; um banco descartável zeraria o saldo local.
-- A transcrição é cortada em 280 caracteres pelo gateway. Os textos seguem a preferência de histórico. A voz normalizada vai para a OpenAI. A fala de resposta não é reproduzida com o amplificador bloqueado.
+- Até a imagem `16507ef`, o gateway cortava a transcrição em 280 caracteres; ver a correção abaixo. Os textos seguem a preferência de histórico. A voz normalizada vai para a OpenAI. A fala de resposta não é reproduzida com o amplificador bloqueado.
 - O rodapé mostra `OpenAI PAGO`. O prazo do turno de voz passou a 55 s no gateway e 60 s na placa; cada chamada à OpenAI continua limitada a 25 s.
 - O contrato do dispositivo v1 passou a aceitar `provider` igual a `openai` em `Hello` e `Reply`. Firmware anterior recusa esse valor.
 
@@ -196,7 +196,7 @@ Antes da ativação houve backup do banco, com restauração conferida em contai
 - O contrato v1 do dispositivo ganhou `summary` e `caution`, opcionais e aditivos. A placa reserva o texto em PSRAM e aceita até 900 caracteres de fala.
 - TTS: o gateway envia a fala inteira ao eSpeak NG. O limite passou de 30 s para 120 s, somente na reprodução; acima disso a síntese falha em vez de cortar. A captura continua limitada a 30 s.
 - O histórico já guardava a análise inteira; o teste agora confirma uma fala de 880 caracteres.
-- A transcrição enviada à avaliação continua limitada a 280 caracteres (cerca de 20 s de fala). Fica fora desta correção.
+- A transcrição ainda era cortada em 280 caracteres nessa imagem; corrigido na seção seguinte.
 
 Verificado no PC com provedor simulado: 65 testes Java, testes do gateway, testes C++ do texto com sanitizadores em container, renderização das linhas com a fonte real e síntese de 782 caracteres em 48 s de áudio, contra o corte anterior em 30 s. Rolagem por toque, memória em uso e layout na placa ainda não foram verificados. O amplificador permanece bloqueado, portanto não há reprodução no alto-falante.
 
@@ -208,14 +208,40 @@ O proprietário aprovou visualmente os 11 critérios: resumo na tela principal, 
 
 Os logs confirmam, em cerca de cinco minutos:
 
-| Medida | Antes | Depois |
-| --- | --- | --- |
-| Heap livre | 273.480 B | 273.396 B (mínimo 264.392 B) |
-| PSRAM livre | 8.310.363 B | 8.292.007 B |
-| Pilha REST livre mínima | - | 16.396 B |
-| Quadro mais lento do mascote | 75,9 ms | 78,1 ms |
+| Medida                       | Antes       | Depois                       |
+| ---------------------------- | ----------- | ---------------------------- |
+| Heap livre                   | 273.480 B   | 273.396 B (mínimo 264.392 B) |
+| PSRAM livre                  | 8.310.363 B | 8.292.007 B                  |
+| Pilha REST livre mínima      | -           | 16.396 B                     |
+| Quadro mais lento do mascote | 75,9 ms     | 78,1 ms                      |
 
 - Sem reinicialização, perda da serial ou erro; Wi-Fi ativo em todas as amostras.
 - A diferença de 18.356 B em PSRAM é compatível com a resposta mantida para leitura e o buffer de linha da rolagem, ambos alocados de propósito.
 - **Limite da evidência:** a bancada registrou um único envio, com resposta longa de 733 caracteres (766 bytes). A alternância com resposta curta e os envios repetidos não aparecem nos logs, portanto a estabilidade em ciclos repetidos e a liberação de memória entre respostas não estão comprovadas por medição.
 - Reprodução no alto-falante não testada.
+
+## Transcrição inteira (28/12/2026)
+
+- O gateway deixou de cortar a transcrição em 280 caracteres. Vale o limite já existente de 1.000 caracteres do contrato, do domínio e do banco.
+- Acima disso, a API (OpenAI) ou o gateway recusam com `413 TRANSCRIPT_LIMIT`, sem cortar nem avaliar, e a placa mostra "Fala longa demais. Grave menor". No modo pago, a transcrição já terá sido cobrada: a reserva permanece e a interação do piloto conta. Não há repetição.
+- Gravação de 30 s, orçamento, tetos e privacidade não mudaram. Falas curtas o bastante para 30 s ficam normalmente bem abaixo de 1.000 caracteres.
+
+## Compatibilidade do alto-falante (28/12/2026)
+
+**Decisão: não confirmada. O amplificador permanece bloqueado.** Consulta somente a documentos; nada foi medido.
+
+| Fonte do fabricante                                                                                                                                                                                       | O que informa                                                                                                                              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Especificação ES3C28P/ES3N28P V1.0](https://www.lcdwiki.com/res/ES3C28P/ES3C28P_ES2N28P_Specification_V1.0.pdf), §1.3, p. 4 (SHA-256 `bdab17fac27416011712a076349d5915d584e39d91e745a5d356a04a061c3f1e`) | Os acessórios são um cabo de terminais 4P e um cabo USB-C. **Não há alto-falante**                                                         |
+| Mesma especificação e [página do produto](https://www.lcdwiki.com/2.8inch_ESP32-S3_Display_E32C28P/E32N28P)                                                                                               | Conector 1,25 mm de 2 pinos; alto-falante de no máximo 1,5 W em 8 Ω ou 2 W em 4 Ω                                                          |
+| [Folha do FM8002E](https://www.lcdwiki.com/res/PublicFile/FM8002E.pdf), pp. 2–3 (SHA-256 `47f8d9bc8ff76c507ba9953dec1c5388a34e60e3935cda5728893cb2be6b9e9d`)                                              | A 5 V, típico: 1,1 W (1% THD) e 1,6 W (10%) em 8 Ω; 1,6 W e 2,4 W em 4 Ω. `SHUTDOWN` alto desliga. Ganho 2×Rf/Ri. Não declara carga mínima |
+
+O alto-falante recebido veio com o anúncio do vendedor, sem identificação, e não é um item descrito pelo fabricante da placa. Logo, nenhuma fonte dele informa sua impedância ou potência. Para decidir, faltam:
+
+1. impedância nominal entre 4 e 8 Ω, por inscrição ou ficha do vendedor; a resistência medida com multímetro, com o alto-falante desconectado, serve apenas de indício;
+2. potência nominal. O amplificador pode entregar mais que um alto-falante pequeno suporta, e o multímetro não mede potência;
+3. conector de 1,25 mm compatível, sem forçar e sem ligar nenhum terminal ao GND (saída em ponte);
+4. marcação de U6 na placa (a especificação e a página indicam FM8002E, o esquema SC8002B);
+5. depois disso, autorização específica para habilitar, começando no menor volume.
+
+A redução digital de volume do firmware não foi medida e não substitui esses dados.

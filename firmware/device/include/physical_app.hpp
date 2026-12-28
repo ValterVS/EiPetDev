@@ -203,6 +203,9 @@ void service(uint32_t now) {
         } else if (result.pilotLimit) {
           notice = "Limite do piloto pago atingido";
           state(Mood::Error, now);
+        } else if (result.tooLong) {
+          notice = "Fala longa demais. Grave menor";
+          state(Mood::Error, now);
         } else if (result.conversationGone) {
           // O serviço responde; só o cursor expirou. O usuário decide gravar de novo.
           handle[0] = 0;

@@ -334,6 +334,24 @@ class ProviderTest {
         }
     }
 
+    @Test
+    void keepsWholeTranscriptOrSaysWhy() throws Exception {
+        String whole = "ã".repeat(1000);
+        response = "{\"text\":\"" + whole + "\"}";
+        try (var ai = client()) {
+            assertThat(ai.transcribe(new byte[50]).value()).isEqualTo(whole);
+            response = "{\"text\":\"" + whole + "a\"}";
+            assertThatThrownBy(() -> ai.transcribe(new byte[50]))
+                    .isInstanceOfSatisfying(
+                            Problem.class,
+                            e -> {
+                                assertThat(e.status).isEqualTo(413);
+                                assertThat(e.code).isEqualTo("TRANSCRIPT_LIMIT");
+                            });
+            assertThat(calls.get()).isEqualTo(2);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {429, 503, 200})
     void noRetryOrLeakedBody(int code) throws Exception {

@@ -246,6 +246,12 @@ question 180 ou null, strengths, risks e hypotheses de 1 a 3 itens de até 180 c
                 TranscriptionCreateParams.builder().model(pilot.audioModel()).file(file).build();
         var body = request(() -> client.audio().transcriptions().withRawResponse().create(params));
         String text = body.path("text").textValue();
+        // Excesso é recusado por inteiro e informado; a transcrição nunca é cortada.
+        if (text != null && text.codePointCount(0, text.length()) > 1000)
+            throw new Problem(
+                    413,
+                    "TRANSCRIPT_LIMIT",
+                    "A fala passou de 1000 caracteres. Grave um trecho menor.");
         Analysis.check(text, 1000);
         return new Answer<>(
                 text,

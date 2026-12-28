@@ -45,6 +45,14 @@
               }
             }
           },
+          "413": {
+            "description": "TRANSCRIPT_LIMIT: fala transcrita acima de 1000 caracteres. Nada é cortado nem avaliado.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "openapi.device.v1.json#/components/schemas/Failure" }
+              }
+            }
+          },
           "default": { "$ref": "#/components/responses/Failure" }
         }
       }

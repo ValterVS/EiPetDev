@@ -18,6 +18,7 @@ const operation = new RegExp(`^${prefix}/operations/${uuid}$`);
 const key = new RegExp(`^${uuid}$`);
 const speech = new RegExp(`^${prefix}/speech/${uuid}$`);
 const byteLimit = 16384;
+const maxTranscript = 1000; // caracteres, como no contrato
 
 function privateAddress(ip) {
   return isIPv4(ip) && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
@@ -169,14 +170,20 @@ export function gateway(
               headers: { ...headers, "Content-Type": type, "Idempotency-Key": operationId },
             });
           const transcription = await upstream("audio", pcm, "application/octet-stream", id);
-          if (!transcription.ok) return fail(transcription.status, "TRANSCRIPT");
-          const { text } = JSON.parse((await bounded(transcription.body, 4096)).toString("utf8"));
+          // 413 informa fala acima do limite; a placa mostra o motivo.
+          if (!transcription.ok)
+            return fail(
+              transcription.status,
+              transcription.status === 413 ? "TRANSCRIPT_LIMIT" : "TRANSCRIPT",
+            );
+          const { text } = JSON.parse((await bounded(transcription.body, 8192)).toString("utf8"));
           if (typeof text !== "string" || !text.trim()) return fail(502, "TRANSCRIPT");
+          if ([...text].length > maxTranscript) return fail(413, "TRANSCRIPT_LIMIT");
           signal.throwIfAborted();
           const turn = await upstream(
             "turns",
             JSON.stringify({
-              text: [...text].slice(0, 280).join(""),
+              text,
               source: "voice",
               ...(handle ? { handle } : {}),
             }),

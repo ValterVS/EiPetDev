@@ -189,6 +189,9 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   const inputs = [];
   let heard = 0;
   let answering = "simulated";
+  // Fala acima dos antigos 280 caracteres, no limite do contrato, com escapes e acentos.
+  let transcript = `${'Ação "rápida"\n'.repeat(70)}fim da fala`;
+  const forwarded = [];
   const longSpeech = `${"Ação rápida já é útil. ".repeat(36)}Não atrase a rega.`;
   assert.ok(longSpeech.length > 800 && longSpeech.length <= 900);
   let cancelledStart;
@@ -212,8 +215,9 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
           );
         }
         heard = peakOf(req.body);
-        return Response.json({ text: "fixture sintética" });
+        return Response.json({ text: transcript });
       }
+      if (url.endsWith("/turns")) forwarded.push(JSON.parse(req.body).text);
       if (url.endsWith("/turns") && JSON.parse(req.body).handle === goneHandle)
         return Response.json({ code: "HANDLE" }, { status: 404 });
       return Response.json({ provider: answering, speech: longSpeech });
@@ -254,7 +258,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   );
   assert.equal(inputs[1].headers["Idempotency-Key"], voiceTurnId(id));
   assert.deepEqual(JSON.parse(inputs[1].body), {
-    text: "fixture sintética",
+    text: transcript,
     source: "voice",
     handle,
   });
@@ -268,6 +272,14 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   const faint = "55555555-5555-4555-8555-555555555555";
   assert.equal(await postVoice(faint, voice, handle, synthetic(500, { samples: 16000 })), 200);
   assert.ok(heard > 15500 && heard < 17500);
+  assert.ok(forwarded.length && forwarded.every((text) => text === transcript));
+  // Acima do limite: recusa explícita, sem cortar e sem avaliar.
+  const turnsBefore = forwarded.length;
+  const complete = transcript;
+  transcript = "a".repeat(1001);
+  assert.equal(await postVoice("77777777-7777-4777-8777-777777777777"), 413);
+  assert.equal(forwarded.length, turnsBefore);
+  transcript = complete;
   // Uma resposta de provedor diferente do configurado não chega à placa.
   answering = "openai";
   assert.equal(await postVoice("66666666-6666-4666-8666-666666666666"), 502);

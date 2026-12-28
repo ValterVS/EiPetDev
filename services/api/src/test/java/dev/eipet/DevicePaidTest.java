@@ -37,6 +37,8 @@ class DevicePaidTest {
     static final AtomicInteger transcriptions = new AtomicInteger();
     static final AtomicInteger evaluations = new AtomicInteger();
     static volatile boolean failTranscription;
+    static volatile String evaluated;
+    static final String SPOKEN = "Uma ideia sintética para regar plantas. ".repeat(24) + "Fim.";
     // Resposta no limite do contrato, com acentos e a ressalva no final.
     static final String LONG =
             "Ação rápida já é útil. ".repeat(37) + "Não atrase a rega necessária.";
@@ -48,6 +50,7 @@ class DevicePaidTest {
 
         public Answer<Conversation> converse(Context context) {
             evaluations.incrementAndGet();
+            evaluated = context.message();
             var base = new Simulated().converse(context).value();
             var a = base.analysis();
             var analysis =
@@ -117,7 +120,7 @@ class DevicePaidTest {
     }
 
     private ResultActions turn(String source, String handle) throws Exception {
-        var body = new java.util.HashMap<>(Map.of("text", "Ideia sintética", "source", source));
+        var body = new java.util.HashMap<>(Map.of("text", SPOKEN, "source", source));
         if (handle != null) body.put("handle", handle);
         return mvc.perform(
                 post("/api/device/v1/turns")
@@ -160,6 +163,13 @@ class DevicePaidTest {
                                         + " desc limit 1",
                                 String.class))
                 .isEqualTo(LONG);
+        assertThat(SPOKEN.length()).isBetween(900, 1000);
+        assertThat(evaluated).isEqualTo(SPOKEN);
+        assertThat(
+                        db.queryForObject(
+                                "select phrase from interactions order by created_at desc limit 1",
+                                String.class))
+                .isEqualTo(SPOKEN);
 
         audio(UUID.randomUUID()).andExpect(status().isOk());
         turn("voice", handle).andExpect(jsonPath("$.turns").value(2));

@@ -38,7 +38,7 @@ struct Result {
   bool celebrate = false;
   bool voiceReady = false;
   bool conversationGone = false;
-  bool paid = false, pilotLimit = false;
+  bool paid = false, pilotLimit = false, tooLong = false;
   int16_t *pcm = nullptr;
   size_t bytes = 0;
 };
@@ -174,6 +174,7 @@ inline Result request(const Job &job) {
   result.conversationGone = status == 404 && job.handle[0] &&
       (job.kind == Request::Turn || job.kind == Request::Voice);
   result.pilotLimit = status == 429 && job.kind == Request::Voice;
+  result.tooLong = status == 413 && job.kind == Request::Voice;
   if (status != 200 || http.getSize() > 8192) return result;
   std::unique_ptr<ResponseBuffer> buffer(new (std::nothrow) ResponseBuffer);
   if (!buffer) return result;
