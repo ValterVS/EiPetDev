@@ -37,7 +37,7 @@ int32_t networks = 0, offset = 0;
 bool ready = false, connecting = false, joining = false, scanning = false;
 bool approved = false, editError = false, muted = false, overrideMascot = false;
 bool pending = false, cancelled = false, cancellation = false, dirty = true, pushed = false;
-bool storage = false, touchReady = false, knownOnline = false;
+bool storage = false, touchReady = false, knownOnline = false, paidProvider = false;
 uint32_t joinedAt = 0, scanAt = 0, frameAt = 0, lastPoll = 0, stateAt = 0;
 uint32_t profileAt = 0, frames = 0, maxFrameUs = 0, maxTouchUs = 0, minNetHeap = UINT32_MAX;
 uint32_t minRestStack = UINT32_MAX, restJobs = 0, minTurnStack = UINT32_MAX, restTurns = 0;
@@ -121,6 +121,7 @@ void service(uint32_t now) {
       if (result.kind == Request::Hello) {
         ready = result.ok && WiFi.status() == WL_CONNECTED;
         voiceReady = ready && result.voiceReady;
+        paidProvider = ready && result.paid;
         if (ready) {
           notice = "";  // Não exibir aviso anterior depois de reconectar.
           serviceRetry.reset(now);
@@ -159,6 +160,9 @@ void service(uint32_t now) {
           if (result.kind == Request::Voice && VoiceHardware::speakerEnabled() && !muted &&
               volume && !profileTextOnly &&
               dispatch(Request::Speech)) state(Mood::Think, now);
+        } else if (result.pilotLimit) {
+          notice = "Limite do piloto pago atingido";
+          state(Mood::Error, now);
         } else if (result.conversationGone) {
           // O serviço responde; só o cursor expirou. O usuário decide gravar de novo.
           handle[0] = 0;
@@ -499,7 +503,7 @@ void draw(uint32_t now) {
                               muted ? "Mudo" : "Texto", "Rede", "Cancelar"};
       for (int i = 0; i < 6; ++i) button(i * 54, 202, i == 5 ? 50 : 54, 37, actions[i]);
       screen.setCursor(8, 173); screen.setTextSize(1); screen.setTextColor(cream);
-      screen.printf("Vinculo %u | %s\n", bond, ready ? "HTTPS" : "Offline");
+      screen.printf("Vinculo %u | %s\n", bond, ready ? paidProvider ? "OpenAI PAGO" : "HTTPS" : "Offline");
       if (recording) screen.print("Gravando. Parar envia; Cancelar descarta.");
       else if (mood == Mood::Listen) screen.print("Mensagem de teste: cuidar de uma planta.");
       else if (mood == Mood::Think) screen.print("Processando...");

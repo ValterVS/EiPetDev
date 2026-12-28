@@ -89,3 +89,65 @@ A unidade entrou no Wi-Fi e rodou cerca de 90 min sem reinício na serial, com 2
 Gravação de 28,32 s (pretendidos 15 s), sem toques: cerca de -60 dBFS nos cinco primeiros segundos e -48 a -57 dBFS na maior parte do restante; pico 841 (-31,8 dBFS), percentil 10 das janelas de 100 ms em -60,9 dBFS e janela máxima em -43,9 dBFS, sem saturação. Faltaram 256 ms em relação ao relógio. Heap de 289.848 bytes, PSRAM recuperada (8.305.571 bytes) e pilha mínima REST de 11.876 bytes.
 
 **Decisão: captura, limite de 30 s e transporte HTTPS verificados; qualidade de voz não homologada.** A fala ficou tipicamente só 7 a 12 dB acima do silêncio, e a inteligibilidade não foi avaliada (a transcrição é simulada e nenhum áudio foi ouvido ou salvo).
+
+## Modo OpenAI no dispositivo
+
+Desligado por padrão. A simulação continua exigindo `EIPET_TEST=true`; o modo pago exige `EIPET_PROVIDER=openai`, `EIPET_ALLOW_PAID=true`, `EIPET_DEVICE_PAID=true`, um identificador de piloto e **não** aceita `EIPET_TEST`. A chave existe somente no processo da API.
+
+- Cada áudio válido reserva uma interação no banco antes da chamada paga (migração `V4`). Falha, cancelamento ou reinício não devolvem a interação. O padrão são três; um piloto registrado não muda de limite. Um novo piloto é outro `EIPET_DEVICE_PILOT_ID`, sem alterar o código.
+- Cada transcrição concluída permite uma avaliação. Texto avulso é recusado. Não há repetição automática no firmware, no gateway nem no SDK.
+- Orçamento acumulado de US$ 1,00, tetos por operação e reservas anteriores seguem as regras de [integração e piloto](../piloto.md). **Use o mesmo banco do livro de custos**; um banco descartável zeraria o saldo local.
+- A transcrição é cortada em 280 caracteres pelo gateway. Os textos seguem a preferência de histórico. A voz normalizada vai para a OpenAI. A fala de resposta não é reproduzida com o amplificador bloqueado.
+- O rodapé mostra `OpenAI PAGO`. O prazo do turno de voz passou a 55 s no gateway e 60 s na placa; cada chamada à OpenAI continua limitada a 25 s.
+- O contrato do dispositivo v1 passou a aceitar `provider` igual a `openai` em `Hello` e `Reply`. Firmware anterior recusa esse valor.
+
+Modelos e tarifas conferidos em 28/12/2026 nas páginas oficiais: [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) a US$ 1 por milhão de tokens de entrada e US$ 5 de saída; [GPT-Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) a US$ 0,0045 por minuto. A página de preços cita ainda gravação de cache a US$ 1,25 por milhão, que o estimador local não separa, e adicional de 10% para processamento regional. Confira a fatura.
+
+### Execução, somente após autorização
+
+Feche o painel web. Terminal 1, privado, na raiz. A chave é digitada de forma oculta; não a cole em conversas nem em arquivos.
+
+```powershell
+pnpm.cmd db:up
+. "$env:LOCALAPPDATA\EiPetDev\tls\tokens.ps1"
+$env:EIPET_PROVIDER = 'openai'
+$env:EIPET_ALLOW_PAID = 'true'
+$env:EIPET_DEVICE_PAID = 'true'
+$env:EIPET_DEVICE_PILOT_ID = 'fisico-2026-12-28'
+$env:EIPET_DEVICE_PILOT_TURNS = '3'
+$env:EIPET_TEXT_MODEL = 'gpt-6.1-terra'
+$env:EIPET_AUDIO_MODEL = 'gpt-transcribe'
+$env:EIPET_REASONING = 'low'
+$env:EIPET_LIMIT_MICRO_USD = '1000000'
+$env:EIPET_EVALUATION_CAP = '22000'
+$env:EIPET_TRANSCRIPTION_CAP = '4500'
+$env:EIPET_INPUT_TOKENS = '10000'
+$env:EIPET_OUTPUT_TOKENS = '2400'
+$env:EIPET_SIMPLE_OUTPUT_TOKENS = '1800'
+$env:EIPET_INPUT_USD_M = '1'
+$env:EIPET_OUTPUT_USD_M = '5'
+$env:EIPET_MINUTE_MICRO_USD = '4500'
+Remove-Item Env:EIPET_TEST -ErrorAction SilentlyContinue
+$secret = Read-Host 'Chave privada do projeto' -AsSecureString
+try {
+  $env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new('', $secret).Password
+  pnpm.cmd api
+} finally {
+  Remove-Item Env:OPENAI_API_KEY, Env:EIPET_ALLOW_PAID, Env:EIPET_DEVICE_PAID -ErrorAction SilentlyContinue
+  $env:EIPET_PROVIDER = 'simulated'
+  $secret.Dispose()
+}
+```
+
+Terminal 2, sem chave, na raiz. Ajuste os endereços reservados da bancada.
+
+```powershell
+. "$env:LOCALAPPDATA\EiPetDev\tls\tokens.ps1"
+$tls = "$env:LOCALAPPDATA\EiPetDev\tls"
+$env:EIPET_PROVIDER = 'openai'; $env:EIPET_DEVICE_PAID = 'true'
+$env:EIPET_PHYSICAL = 'true'; $env:EIPET_PHYSICAL_VOICE = 'true'
+$env:EIPET_PHYSICAL_BIND = '192.168.3.7'; $env:EIPET_PHYSICAL_PEER = '192.168.3.40'
+$env:EIPET_PHYSICAL_CERT = "$tls\server.pem"; $env:EIPET_PHYSICAL_KEY = "$tls\server.key"
+Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+node scripts/physical-gateway.mjs
+```

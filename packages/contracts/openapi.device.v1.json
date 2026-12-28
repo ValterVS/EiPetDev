@@ -219,7 +219,7 @@
             "const": false
           },
           "provider": {
-            "const": "simulated"
+            "enum": ["simulated", "openai"]
           }
         },
         "required": ["version", "device", "audio", "speechAudio", "provider"],
@@ -275,7 +275,7 @@
             "enum": ["sparkle", "nod", "bounce"]
           },
           "provider": {
-            "const": "simulated"
+            "enum": ["simulated", "openai"]
           },
           "temporary": {
             "type": "boolean"

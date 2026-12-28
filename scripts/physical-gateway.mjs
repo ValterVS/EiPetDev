@@ -49,9 +49,11 @@ export function configuration(env) {
     EIPET_PHYSICAL_CERT: cert,
     EIPET_PHYSICAL_KEY: privateKey,
   } = env;
+  // O modo pago exige as duas opções explícitas; a chave fica somente no backend.
+  const paid = env.EIPET_PROVIDER === "openai" && env.EIPET_DEVICE_PAID === "true";
   if (
     env.EIPET_PHYSICAL !== "true" ||
-    env.EIPET_PROVIDER !== "simulated" ||
+    !(paid || (env.EIPET_PROVIDER === "simulated" && env.EIPET_DEVICE_PAID !== "true")) ||
     env.OPENAI_API_KEY ||
     !privateAddress(host) ||
     !privateAddress(peer) ||
@@ -70,6 +72,7 @@ export function configuration(env) {
     cert,
     privateKey,
     voice: env.EIPET_PHYSICAL_VOICE === "true",
+    provider: env.EIPET_PROVIDER,
   };
 }
 export function gateway(
@@ -124,7 +127,7 @@ export function gateway(
         if (voiceBusy) return fail(409, "BUSY");
         if (voiceReply && !pendingSpeech.has(id)) return fail(404, "SPEECH");
         const controller = new AbortController();
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(24000)]);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(55000)]);
         const onClose = () => controller.abort();
         res.once("close", onClose);
         active.set(id, controller);
@@ -177,7 +180,10 @@ export function gateway(
           const reply = await bounded(turn.body, byteLimit);
           const answer = JSON.parse(reply.toString("utf8"));
           signal.throwIfAborted();
-          if (answer.provider !== "simulated" || typeof answer.speech !== "string")
+          if (
+            answer.provider !== (options.provider ?? "simulated") ||
+            typeof answer.speech !== "string"
+          )
             return fail(502, "TURN");
           if (req.headers["eipet-speech"] === "1") {
             if (pendingSpeech.size >= 4) pendingSpeech.delete(pendingSpeech.keys().next().value);

@@ -23,6 +23,11 @@ test("opt-in com endereços privados, credenciais separadas e simulador", () => 
     EIPET_PHYSICAL_KEY: "key.pem",
   };
   assert.equal(configuration(env).upstream, upstream);
+  assert.equal(configuration(env).provider, "simulated");
+  const paid = { ...env, EIPET_PROVIDER: "openai", EIPET_DEVICE_PAID: "true" };
+  assert.equal(configuration(paid).provider, "openai");
+  assert.throws(() => configuration({ ...paid, OPENAI_API_KEY: "dummy" }));
+  assert.throws(() => configuration({ ...env, EIPET_DEVICE_PAID: "true" }));
   for (const change of [
     { EIPET_PHYSICAL: "" },
     { EIPET_PROVIDER: "openai" },
@@ -183,6 +188,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   const handle = "11111111-1111-4111-8111-111111111111";
   const inputs = [];
   let heard = 0;
+  let answering = "simulated";
   let cancelledStart;
   const started = new Promise((resolve) => {
     cancelledStart = resolve;
@@ -208,7 +214,7 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
       }
       if (url.endsWith("/turns") && JSON.parse(req.body).handle === goneHandle)
         return Response.json({ code: "HANDLE" }, { status: 404 });
-      return Response.json({ provider: "simulated", speech: "resposta simulada" });
+      return Response.json({ provider: answering, speech: "resposta simulada" });
     },
     async (speech) => {
       assert.equal(speech, "resposta simulada");
@@ -259,6 +265,10 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   const faint = "55555555-5555-4555-8555-555555555555";
   assert.equal(await postVoice(faint, voice, handle, synthetic(500, { samples: 16000 })), 200);
   assert.ok(heard > 15500 && heard < 17500);
+  // Uma resposta de provedor diferente do configurado não chega à placa.
+  answering = "openai";
+  assert.equal(await postVoice("66666666-6666-4666-8666-666666666666"), 502);
+  answering = "simulated";
   const inFlight = postVoice(cancelledId);
   await started;
   assert.equal(
@@ -274,5 +284,5 @@ test("HTTPS verifica confiança, nome, autenticação e encaminhamento único", 
   );
   assert.equal(await inFlight, 502);
   assert.equal(await postVoice(cancelledId), 409);
-  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 3);
+  assert.equal(inputs.filter((item) => item.url.endsWith("/turns")).length, 4);
 });

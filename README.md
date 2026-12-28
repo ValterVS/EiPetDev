@@ -1,6 +1,6 @@
 # EiPetDev
 
-**Etapa 06 — Voz física em bancada.** A extensão de voz usa HTTPS, transcrição simulada no primeiro ensaio e síntese local. O acionamento do hardware permanece bloqueado até a conferência elétrica da unidade. [Registro e procedimento](docs/hardware/etapa-06.md).
+**Etapa 06 — Voz física em bancada.** A extensão de voz usa HTTPS, transcrição simulada no primeiro ensaio e síntese local. O microfone já foi ensaiado; o amplificador permanece bloqueado até a conferência elétrica da unidade. Há um modo OpenAI opcional, desligado por padrão e limitado por piloto. [Registro e procedimento](docs/hardware/etapa-06.md).
 
 **Etapa 05 — Interface física e conectividade.** O perfil `es3c28p_physical` acrescenta cartoon 2D animado, configuração de Wi-Fi por toque e laboratório REST por gateway HTTPS opt-in. A unidade de bancada concluiu o ensaio físico com o backend simulado. Veja a [arquitetura](docs/architecture/adr-006-dispositivo-fisico.md) e o [registro de bancada](docs/hardware/etapa-05.md).
 

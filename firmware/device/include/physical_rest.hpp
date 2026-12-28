@@ -29,6 +29,7 @@ struct Result {
   bool celebrate = false;
   bool voiceReady = false;
   bool conversationGone = false;
+  bool paid = false, pilotLimit = false;
   int16_t *pcm = nullptr;
   size_t bytes = 0;
 };
@@ -95,6 +96,10 @@ class SpeechBuffer : public Stream {
   void flush() override {}
 };
 
+inline bool knownProvider(const char *name) {
+  return !strcmp(name, "simulated") || !strcmp(name, "openai");
+}
+
 inline Result request(const Job &job) {
   Result result{job.kind};
   if (!physicalCa[0] || time(nullptr) < 1704067200 || !goodHost(job.host) ||
@@ -104,7 +109,7 @@ inline Result request(const Job &job) {
   tls.setHandshakeTimeout(5);
   HTTPClient http;
   http.setConnectTimeout(3500);
-  http.setTimeout(job.kind == Request::Voice || job.kind == Request::Speech ? 25000 : 8500);
+  http.setTimeout(job.kind == Request::Voice ? 60000 : job.kind == Request::Speech ? 25000 : 8500);
   http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
   const String root = String("https://") + job.host + ":8443/api/device/v1";
   const String suffix = job.kind == Request::Hello ? "/hello" :
@@ -159,6 +164,7 @@ inline Result request(const Job &job) {
   // 404 em um turno: a conversa do cursor não existe mais no servidor.
   result.conversationGone = status == 404 && job.handle[0] &&
       (job.kind == Request::Turn || job.kind == Request::Voice);
+  result.pilotLimit = status == 429 && job.kind == Request::Voice;
   if (status != 200 || http.getSize() > 4096) return result;
   ResponseBuffer response;
   if (http.writeToStream(&response) < 0 || response.overflow) return result;
@@ -167,7 +173,8 @@ inline Result request(const Job &job) {
       !doc.is<JsonObject>()) return result;
   if (job.kind == Request::Hello) {
     result.ok = doc["version"].is<int>() && doc["version"].as<int>() == 1 &&
-        !strcmp(doc["provider"] | "", "simulated");
+        knownProvider(doc["provider"] | "");
+    result.paid = result.ok && !strcmp(doc["provider"] | "", "openai");
     result.voiceReady = result.ok && http.header("EiPet-Voice") == "1";
   } else if (job.kind == Request::Profile) {
     if (!doc["bond"].is<unsigned>() ||
@@ -179,7 +186,7 @@ inline Result request(const Job &job) {
     const char *handle = doc["handle"] | "";
     const char *speech = doc["speech"] | "";
     if (!uuidValid(handle) || !*speech || strlen(speech) >= sizeof(result.speech) ||
-        strcmp(doc["provider"] | "", "simulated") || !doc["turns"].is<unsigned>() ||
+        !knownProvider(doc["provider"] | "") || !doc["turns"].is<unsigned>() ||
         !doc["temporary"].is<bool>()) return result;
     strlcpy(result.handle, handle, sizeof(result.handle));
     strlcpy(result.speech, speech, sizeof(result.speech));
