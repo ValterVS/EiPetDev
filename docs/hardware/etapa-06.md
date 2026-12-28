@@ -188,7 +188,7 @@ Antes da ativação houve backup do banco, com restauração conferida em contai
 - Na imagem `bec0953`, a tela desenhava somente os primeiros 100 bytes de cada resposta e não exibia acentos; o gateway cortava em 280 caracteres apenas o texto enviado ao TTS. Corrigido depois do piloto (seção seguinte). Uma versão anterior deste registro atribuía ao gateway o corte na tela.
 - Reprodução pelo alto-falante segue bloqueada até a conferência elétrica.
 
-## Resposta completa na placa (28/12/2026, ainda não gravada)
+## Resposta completa na placa (28/12/2026)
 
 - Tela principal: mascote no centro, até quatro linhas com o resumo da análise (`summary`) e a primeira ressalva (`risks`), sem chamada adicional de IA. Trechos que não cabem terminam em reticências. O controle **Ler resposta completa** fica ao lado do mascote.
 - Leitura: a fala inteira seguida da ressalva, em fonte ampliada, com arrasto por toque e botões Subir e Descer.
@@ -199,3 +199,23 @@ Antes da ativação houve backup do banco, com restauração conferida em contai
 - A transcrição enviada à avaliação continua limitada a 280 caracteres (cerca de 20 s de fala). Fica fora desta correção.
 
 Verificado no PC com provedor simulado: 65 testes Java, testes do gateway, testes C++ do texto com sanitizadores em container, renderização das linhas com a fonte real e síntese de 782 caracteres em 48 s de áudio, contra o corte anterior em 30 s. Rolagem por toque, memória em uso e layout na placa ainda não foram verificados. O amplificador permanece bloqueado, portanto não há reprodução no alto-falante.
+
+## Homologação da resposta completa na placa (28/12/2026)
+
+Imagem `16507ef` (SHA-256 `2c7957b81ada121c01f111f160bd27777e8a25767a3b4d1d9b2f25330d9343b9`) gravada com autorização na COM5. Provedor simulado, com respostas fixas em uma bancada HTTPS, e amplificador bloqueado.
+
+O proprietário aprovou visualmente os 11 critérios: resumo na tela principal, leitura completa, rolagem por toque e botões, acentos, quebra de linhas, retorno ao mascote, navegação e animações.
+
+Os logs confirmam, em cerca de cinco minutos:
+
+| Medida | Antes | Depois |
+| --- | --- | --- |
+| Heap livre | 273.480 B | 273.396 B (mínimo 264.392 B) |
+| PSRAM livre | 8.310.363 B | 8.292.007 B |
+| Pilha REST livre mínima | - | 16.396 B |
+| Quadro mais lento do mascote | 75,9 ms | 78,1 ms |
+
+- Sem reinicialização, perda da serial ou erro; Wi-Fi ativo em todas as amostras.
+- A diferença de 18.356 B em PSRAM é compatível com a resposta mantida para leitura e o buffer de linha da rolagem, ambos alocados de propósito.
+- **Limite da evidência:** a bancada registrou um único envio, com resposta longa de 733 caracteres (766 bytes). A alternância com resposta curta e os envios repetidos não aparecem nos logs, portanto a estabilidade em ciclos repetidos e a liberação de memória entre respostas não estão comprovadas por medição.
+- Reprodução no alto-falante não testada.
