@@ -245,3 +245,18 @@ O alto-falante recebido veio com o anúncio do vendedor, sem identificação, e 
 5. depois disso, autorização específica para habilitar, começando no menor volume.
 
 A redução digital de volume do firmware não foi medida e não substitui esses dados.
+
+## Homologação complementar pendente (28/12/2026)
+
+Imagem `8d174bc` (SHA-256 `f681f951d578f05d89c7117cd8889ae35381d4ecdccc4461e79281aef8d7de8b`) gravada com autorização na COM5, com hashes verificados e amplificador bloqueado.
+
+A bancada simulada ficou ativa por cerca de seis minutos. A placa conectou por HTTPS e ficou ociosa: heap em 273.480 B e PSRAM em 8.310.363 B livres na última amostra, sem perda da serial. **Nenhum envio foi feito**, porque o proprietário adiou os testes físicos.
+
+Pendentes na placa:
+
+1. cinco envios simulados consecutivos, alternando respostas longas e curtas, com memória e estabilidade;
+2. chegada íntegra de transcrições longas à avaliação;
+3. sexto envio acima de 1.000 caracteres, com o aviso "Fala longa demais. Grave menor";
+4. compatibilidade do alto-falante, conforme a seção anterior.
+
+O tratamento da transcrição está verificado somente por testes automatizados no PC.
